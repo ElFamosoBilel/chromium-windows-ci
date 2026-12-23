@@ -1,0 +1,150 @@
+diff --git a/third_party/blink/renderer/modules/webaudio/audio_context.cc b/third_party/blink/renderer/modules/webaudio/audio_context.cc
+index 2640cbbe2d..c7e0133220 100644
+--- a/third_party/blink/renderer/modules/webaudio/audio_context.cc
++++ b/third_party/blink/renderer/modules/webaudio/audio_context.cc
+@@ -14,6 +14,7 @@
+ #include "base/strings/to_string.h"
+ #include "base/trace_event/trace_event.h"
+ #include "build/build_config.h"
++#include "components/fury/fury_config.h"
+ #include "media/audio/audio_device_description.h"
+ #include "media/base/output_device_info.h"
+ #include "services/metrics/public/cpp/ukm_builders.h"
+@@ -698,6 +699,21 @@ AudioContext::AudioContext(LocalDOMWindow& window,
+   base_latency_ = context_sample_rate > 0.0
+                       ? base_latency_frames / context_sample_rate
+                       : 0.0;
++  // Fury: the buffer size is the host audio stack's -- 256 frames on a Mac,
++  // 480 on Windows, anything from 128 to 960 on a phone -- so the default
++  // context's latency names the machine under the persona. Only the default
++  // ("interactive") hint: a page asking for "playback" or a number gets a
++  // bigger buffer on every real machine, and a constant answer to all of
++  // them would be the stranger thing.
++  if (latency_hint.Category() == WebAudioLatencyHint::kCategoryInteractive) {
++    if (const fury::FuryConfig* config = fury::FuryConfig::Get()) {
++      if (std::optional<double> latency =
++              config->GetDouble("audio.baseLatency");
++          latency && *latency > 0) {
++        base_latency_ = *latency;
++      }
++    }
++  }
+   SendLogMessage(__func__,
+                  Format("=> (base latency={:.3f} seconds))", base_latency_));
+ 
+@@ -1424,6 +1440,18 @@ double AudioContext::outputLatency() const {
+ 
+   DeferredTaskHandler::GraphAutoLocker locker(GetDeferredTaskHandler());
+ 
++  // Hardware-derived and platform-specific, so it belongs to the persona rather
++  // than to this machine. Real values cluster tightly per OS and audio stack;
++  // shared-rs validates the pairing with sampleRate.
++  if (const fury::FuryConfig* config = fury::FuryConfig::Get()) {
++    if (std::optional<double> latency =
++            config->GetDouble("audio.outputLatency")) {
++      if (*latency >= 0) {
++        return *latency;
++      }
++    }
++  }
++
+   double factor = GetOutputLatencyQuantizingFactor();
+   return std::round(output_position_.hardware_output_latency / factor) * factor;
+ }
+diff --git a/third_party/blink/renderer/modules/webaudio/dynamics_compressor_handler.cc b/third_party/blink/renderer/modules/webaudio/dynamics_compressor_handler.cc
+index 7e3eedd835..7b0b35b1dd 100644
+--- a/third_party/blink/renderer/modules/webaudio/dynamics_compressor_handler.cc
++++ b/third_party/blink/renderer/modules/webaudio/dynamics_compressor_handler.cc
+@@ -5,6 +5,7 @@
+ #include "third_party/blink/renderer/modules/webaudio/dynamics_compressor_handler.h"
+ 
+ #include "base/trace_event/typed_macros.h"
++#include "components/fury/fury_config.h"
+ #include "third_party/blink/renderer/bindings/modules/v8/v8_dynamics_compressor_options.h"
+ #include "third_party/blink/renderer/modules/webaudio/audio_graph_tracer.h"
+ #include "third_party/blink/renderer/modules/webaudio/audio_node_input.h"
+@@ -91,6 +92,50 @@ void DynamicsCompressorHandler::Process(uint32_t frames_to_process) {
+   scoped_refptr<AudioBus> input_bus = Input(0).Bus();
+   dynamics_compressor_->Process(input_bus.get(), output_bus, frames_to_process);
+ 
++  // Fury, patch 0040: the audio fingerprint.
++  //
++  // The classic probe renders an oscillator through this node and sums the
++  // output; the sum differs between machines in its last bits, because the
++  // compressor's per-sample gain goes through exp/pow/log, whose results
++  // depend on the CPU and math library. So the noise goes HERE, where the
++  // machine shows, and nowhere else.
++  //
++  // It used to be added to the whole rendered buffer of an OfflineAudioContext
++  // after the fact. That broke arithmetic every real Chrome does exactly: a
++  // buffer passed through a gain of 2 was no longer exactly twice the input, a
++  // graph of copies and gains no longer matched the bits a server computes for
++  // it, and an AudioWorklet in the graph saw different samples from the
++  // output. anti.bot (10.12.2026) checks all three and called us "FAKE AUDIO";
++  // real Chrome passes. Noise inside this node travels through whatever comes
++  // after it the way the machine's own rounding would.
++  //
++  // Relative, a few units in the last place: a sample is scaled by
++  // 1 + k * 2^-21, |k| in 1..8. Zero stays zero, so silence is exact. The
++  // factor is a function of (seed, channel, absolute frame), so rendering the
++  // same graph twice, offline or live, gives the same samples.
++  if (fury_audio_seed_ && !output_bus->IsSilent()) {
++    const uint64_t first_frame = Context()->CurrentSampleFrame();
++    for (unsigned channel = 0; channel < output_bus->NumberOfChannels();
++         ++channel) {
++      base::span<float> samples =
++          output_bus->Channel(channel)->MutableSpan().first(frames_to_process);
++      for (size_t i = 0; i < samples.size(); ++i) {
++        if (samples[i] == 0.0f) {
++          continue;
++        }
++        uint64_t h = *fury_audio_seed_;
++        h = (h ^ (channel * 0x9e3779b9u)) * 0x100000001b3ULL;
++        h = (h ^ (first_frame + i)) * 0x100000001b3ULL;
++        h ^= h >> 29;
++        h *= 0xbf58476d1ce4e5b9ULL;
++        h ^= h >> 31;
++        const int k = static_cast<int>((h >> 1) & 7) + 1;
++        const float scale = 1.0f + ((h & 1) ? k : -k) * 0x1p-21f;
++        samples[i] *= scale;
++      }
++    }
++  }
++
+   reduction_.store(
+       dynamics_compressor_->ParameterValue(DynamicsCompressor::kParamReduction),
+       std::memory_order_relaxed);
+@@ -121,6 +166,11 @@ void DynamicsCompressorHandler::Initialize() {
+   AudioHandler::Initialize();
+   dynamics_compressor_ = std::make_unique<DynamicsCompressor>(
+       Context()->sampleRate(), kDefaultNumberOfOutputChannels);
++  if (const fury::FuryConfig* config = fury::FuryConfig::Get()) {
++    if (std::optional<int> seed = config->GetInt("noise.audioSeed")) {
++      fury_audio_seed_ = static_cast<uint32_t>(*seed);
++    }
++  }
+ }
+ 
+ bool DynamicsCompressorHandler::RequiresTailProcessing() const {
+diff --git a/third_party/blink/renderer/modules/webaudio/dynamics_compressor_handler.h b/third_party/blink/renderer/modules/webaudio/dynamics_compressor_handler.h
+index 0e4b3091ca..b600fde5eb 100644
+--- a/third_party/blink/renderer/modules/webaudio/dynamics_compressor_handler.h
++++ b/third_party/blink/renderer/modules/webaudio/dynamics_compressor_handler.h
+@@ -7,6 +7,7 @@
+ 
+ #include <atomic>
+ #include <memory>
++#include <optional>
+ 
+ #include "base/gtest_prod_util.h"
+ #include "third_party/blink/renderer/modules/modules_export.h"
+@@ -57,6 +58,9 @@ class MODULES_EXPORT DynamicsCompressorHandler final : public AudioHandler {
+   double LatencyTime() const override;
+ 
+   std::unique_ptr<DynamicsCompressor> dynamics_compressor_;
++  // Fury (0040): the profile's audio seed, read on the main thread when the
++  // node is created; nullopt when the core runs without a config.
++  std::optional<uint32_t> fury_audio_seed_;
+   scoped_refptr<AudioParamHandler> threshold_;
+   scoped_refptr<AudioParamHandler> knee_;
+   scoped_refptr<AudioParamHandler> ratio_;

@@ -1,0 +1,35 @@
+diff --git a/third_party/blink/renderer/core/frame/navigator_concurrent_hardware.cc b/third_party/blink/renderer/core/frame/navigator_concurrent_hardware.cc
+index f5c0db2d1b..447c898d97 100644
+--- a/third_party/blink/renderer/core/frame/navigator_concurrent_hardware.cc
++++ b/third_party/blink/renderer/core/frame/navigator_concurrent_hardware.cc
+@@ -5,10 +5,30 @@
+ #include "third_party/blink/renderer/core/frame/navigator_concurrent_hardware.h"
+ 
+ #include "base/system/sys_info.h"
++#include "components/fury/fury_config.h"
+ 
+ namespace blink {
+ 
+ unsigned NavigatorConcurrentHardware::hardwareConcurrency() const {
++  // NavigatorConcurrentHardware is the shared mixin behind both navigator.idl
++  // and worker_navigator.idl, so overriding here covers the main frame and
++  // every Worker with one change. That is the property patch 0001 exists to
++  // establish: one source of truth reachable from every execution context.
++  //
++  // With no config the real value is returned unchanged — an unconfigured
++  // build has to stay indistinguishable from stock Chromium.
++  // Looked up once per process: the config never changes after startup, and
++  // a dictionary lookup on every call made this getter measurably slower
++  // than Chrome's. anti.bot times it against navigator.product in a loop
++  // (10.12.2026).
++  static const std::optional<int> cores = [] {
++    const fury::FuryConfig* config = fury::FuryConfig::Get();
++    return config ? config->GetInt("navigator.hardwareConcurrency")
++                  : std::nullopt;
++  }();
++  if (cores && *cores > 0) {
++    return static_cast<unsigned>(*cores);
++  }
+   return static_cast<unsigned>(base::SysInfo::NumberOfProcessors());
+ }
+ 

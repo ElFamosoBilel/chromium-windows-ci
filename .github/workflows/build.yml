@@ -1,0 +1,82 @@
+name: build
+run-name: Chromium ${{ inputs.variante }}
+on:
+  workflow_dispatch:
+    inputs:
+      variante: {type: choice, options: [nu, modifie], required: true}
+      reprendre: {description: "Numéro d'un run dont reprendre l'état", type: string, required: false, default: ''}
+permissions:
+  contents: read
+  actions: read
+concurrency:
+  group: build-${{ inputs.variante }}
+jobs:
+  e1:
+    uses: ./.github/workflows/stage.yml
+    with:
+      variante: ${{ inputs.variante }}
+      reprise: ${{ inputs.reprendre != '' }}
+      run_id: ${{ inputs.reprendre }}
+  e2:
+    needs: e1
+    if: needs.e1.outputs.fini == 'false'
+    uses: ./.github/workflows/stage.yml
+    with:
+      variante: ${{ inputs.variante }}
+      reprise: true
+  e3:
+    needs: e2
+    if: needs.e2.outputs.fini == 'false'
+    uses: ./.github/workflows/stage.yml
+    with:
+      variante: ${{ inputs.variante }}
+      reprise: true
+  e4:
+    needs: e3
+    if: needs.e3.outputs.fini == 'false'
+    uses: ./.github/workflows/stage.yml
+    with:
+      variante: ${{ inputs.variante }}
+      reprise: true
+  e5:
+    needs: e4
+    if: needs.e4.outputs.fini == 'false'
+    uses: ./.github/workflows/stage.yml
+    with:
+      variante: ${{ inputs.variante }}
+      reprise: true
+  e6:
+    needs: e5
+    if: needs.e5.outputs.fini == 'false'
+    uses: ./.github/workflows/stage.yml
+    with:
+      variante: ${{ inputs.variante }}
+      reprise: true
+  e7:
+    needs: e6
+    if: needs.e6.outputs.fini == 'false'
+    uses: ./.github/workflows/stage.yml
+    with:
+      variante: ${{ inputs.variante }}
+      reprise: true
+  e8:
+    needs: e7
+    if: needs.e7.outputs.fini == 'false'
+    uses: ./.github/workflows/stage.yml
+    with:
+      variante: ${{ inputs.variante }}
+      reprise: true
+  e9:
+    needs: e8
+    if: needs.e8.outputs.fini == 'false'
+    uses: ./.github/workflows/stage.yml
+    with:
+      variante: ${{ inputs.variante }}
+      reprise: true
+  e10:
+    needs: e9
+    if: needs.e9.outputs.fini == 'false'
+    uses: ./.github/workflows/stage.yml
+    with:
+      variante: ${{ inputs.variante }}
+      reprise: true

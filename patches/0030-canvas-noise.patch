@@ -1,0 +1,1169 @@
+diff --git a/third_party/blink/renderer/core/html/canvas/canvas_async_blob_creator.cc b/third_party/blink/renderer/core/html/canvas/canvas_async_blob_creator.cc
+index b291deceaa..308fe9dc67 100644
+--- a/third_party/blink/renderer/core/html/canvas/canvas_async_blob_creator.cc
++++ b/third_party/blink/renderer/core/html/canvas/canvas_async_blob_creator.cc
+@@ -4,6 +4,9 @@
+ 
+ #include "third_party/blink/renderer/core/html/canvas/canvas_async_blob_creator.h"
+ 
++#include "components/fury/fury_noise.h"
++#include "third_party/blink/renderer/platform/graphics/fury_flat.h"
++
+ #include "base/location.h"
+ #include "base/metrics/histogram_functions.h"
+ #include "base/metrics/histogram_macros.h"
+@@ -235,6 +238,21 @@ CanvasAsyncBlobCreator::CanvasAsyncBlobCreator(
+ 
+ CanvasAsyncBlobCreator::~CanvasAsyncBlobCreator() = default;
+ 
++void CanvasAsyncBlobCreator::FuryApplyNoise(bool wanted,
++                                            const Vector<gfx::Rect>& mask) {
++  uint64_t seed = 0;
++  if (!wanted || !static_bitmap_image_loaded_ ||
++      !fury::GetCanvasNoiseSeed(&seed)) {
++    return;
++  }
++  if (!fury_flat::NoiseForEncoder(seed, src_data_, fury_noised_pixels_,
++                                  base::span(mask))) {
++    return;
++  }
++  src_data_.reset(src_data_.info(), fury_noised_pixels_.data(),
++                  src_data_.rowBytes());
++}
++
+ void CanvasAsyncBlobCreator::Dispose() {
+   // Eagerly let go of references to prevent retention of these
+   // resources while any remaining posted tasks are queued.
+diff --git a/third_party/blink/renderer/core/html/canvas/canvas_async_blob_creator.h b/third_party/blink/renderer/core/html/canvas/canvas_async_blob_creator.h
+index 625c3204a0..94fbfd70fd 100644
+--- a/third_party/blink/renderer/core/html/canvas/canvas_async_blob_creator.h
++++ b/third_party/blink/renderer/core/html/canvas/canvas_async_blob_creator.h
+@@ -21,6 +21,7 @@
+ #include "third_party/blink/renderer/platform/image-encoders/image_encoder.h"
+ #include "third_party/blink/renderer/platform/wtf/text/wtf_string.h"
+ #include "third_party/blink/renderer/platform/wtf/vector.h"
++#include "ui/gfx/geometry/rect.h"
+ 
+ namespace blink {
+ 
+@@ -30,6 +31,18 @@ class ImageDataBuffer;
+ class CORE_EXPORT CanvasAsyncBlobCreator
+     : public GarbageCollected<CanvasAsyncBlobCreator> {
+  public:
++  // Fury: perturbs the pixels about to be encoded, once, before any of the
++  // three encoding paths (in-thread, off-thread, progressive idle) runs. Must
++  // be called before ScheduleAsyncBlobCreation().
++  //
++  // Before this, toBlob() on the main thread took the progressive path, which
++  // feeds src_data_ straight to ImageEncoder, and came out with the canvas's
++  // real pixels while toDataURL() of the same canvas was noised — the real
++  // rendering, and a contradiction to go with it.
++  // `mask` is where the canvas was drawn platform-dependently (see
++  // CanvasRenderingContextHost::FuryNoiseMask).
++  void FuryApplyNoise(bool wanted, const Vector<gfx::Rect>& mask);
++
+   // This enum is used to back an UMA histogram, and should therefore be treated
+   // as append-only. Idle tasks are not implemented for some image types.
+   enum IdleTaskStatus {
+@@ -101,6 +114,8 @@ class CORE_EXPORT CanvasAsyncBlobCreator
+   // see comment above the implementation of ScheduleAsyncBlobCreation.
+   sk_sp<SkImage> skia_image_;
+   SkPixmap src_data_;  // Holds a raw pointer owned by `skia_ìmage`.
++  // When noised, src_data_ points here instead. See FuryApplyNoise().
++  Vector<uint8_t> fury_noised_pixels_;
+   std::unique_ptr<ImageEncoder> encoder_;
+   Vector<unsigned char> encoded_image_;
+   int num_rows_completed_;
+diff --git a/third_party/blink/renderer/core/html/canvas/canvas_rendering_context_host.h b/third_party/blink/renderer/core/html/canvas/canvas_rendering_context_host.h
+index e2ca9383bb..6a09e09b06 100644
+--- a/third_party/blink/renderer/core/html/canvas/canvas_rendering_context_host.h
++++ b/third_party/blink/renderer/core/html/canvas/canvas_rendering_context_host.h
+@@ -22,6 +22,7 @@
+ #include "third_party/blink/renderer/platform/graphics/flush_reason.h"
+ #include "third_party/blink/renderer/platform/heap/garbage_collected.h"
+ #include "third_party/blink/renderer/platform/text/text_direction.h"
++#include "third_party/blink/renderer/platform/wtf/vector.h"
+ #include "ui/gfx/geometry/rect.h"
+ #include "ui/gfx/geometry/rect_f.h"
+ #include "ui/gfx/geometry/size.h"
+@@ -130,6 +131,73 @@ class CORE_EXPORT CanvasRenderingContextHost : public GarbageCollectedMixin,
+   bool IsRenderingContext2D() const;
+   bool IsImageBitmapRenderingContext() const;
+ 
++  // Fury: whether a readback of this canvas should carry the profile's noise.
++  //
++  // Noise hides what a machine renders its own way: text, curves, anything
++  // antialiased, scaled or blurred. A solid rectangle filled with a known
++  // colour comes out byte-identical on every machine in the world, so noise on
++  // it hides nothing and is the one thing a detector can check exactly — fv.pro
++  // fills an 8x8 grid of random colours and reads it back, pixelscan fills
++  // fourteen solid rects and compares two toDataURL()s. Measured 27.09.2026:
++  // both flagged us for exactly that, and neither flags a real Chrome.
++  //
++  // So a 2D canvas is noised only once something platform-dependent has been
++  // drawn on it (Canvas2DRecorderContext::FuryNoteDraw decides), until the
++  // context is reset, and only where it was drawn: `area` is the draw's dirty
++  // rectangle in canvas pixels. anti.bot draws a scene of exact solid, copied
++  // and patterned cells next to cells of text, computes the exact cells in
++  // JavaScript and counts the pixels that differ; real Chrome has none, and
++  // noise over the whole canvas gave us 753 (10.12.2026). Every other context
++  // -- WebGL, WebGPU, bitmaprenderer -- is GPU output through and through and
++  // keeps its noise everywhere.
++  void FuryNoteDraw(bool platform_dependent, const gfx::Rect& area) {
++    if (!platform_dependent || area.IsEmpty()) {
++      return;
++    }
++    for (const gfx::Rect& r : fury_dirty_) {
++      if (r.Contains(area)) {
++        return;
++      }
++    }
++    if (fury_dirty_.size() >= kFuryMaxDirtyRects) {
++      // Past this many, one rectangle around all of them: more noise than
++      // needed, never less.
++      gfx::Rect all = area;
++      for (const gfx::Rect& r : fury_dirty_) {
++        all.Union(r);
++      }
++      fury_dirty_.clear();
++      fury_dirty_.push_back(all);
++      return;
++    }
++    fury_dirty_.push_back(area);
++  }
++  void FuryResetDraws() { fury_dirty_.clear(); }
++  bool FuryWantsCanvasNoise() const {
++    return !IsRenderingContext2D() || !fury_dirty_.empty();
++  }
++  // Whether anything platform-dependent reached `rect` of this canvas, for a
++  // copy of it drawn elsewhere: drawImage() or a pattern of a clean canvas is
++  // as exact as the canvas.
++  bool FuryDirtyIn(const gfx::Rect& rect) const {
++    if (!IsRenderingContext2D()) {
++      return true;
++    }
++    for (const gfx::Rect& r : fury_dirty_) {
++      if (r.Intersects(rect)) {
++        return true;
++      }
++    }
++    return false;
++  }
++  // Where a readback of this canvas is noised, in canvas pixels.
++  Vector<gfx::Rect> FuryNoiseMask() const {
++    if (!IsRenderingContext2D()) {
++      return {gfx::Rect(Size())};
++    }
++    return fury_dirty_;
++  }
++
+   PlainTextPainter& GetPlainTextPainter();
+ 
+   // Actual RasterMode used for rendering 2d primitives.
+@@ -192,6 +260,8 @@ class CORE_EXPORT CanvasRenderingContextHost : public GarbageCollectedMixin,
+ 
+  private:
+ 
++  static constexpr wtf_size_t kFuryMaxDirtyRects = 64;
++  Vector<gfx::Rect> fury_dirty_;
+   bool did_record_canvas_size_to_uma_ = false;
+   HostType host_type_ = HostType::kNone;
+   RasterModeHint preferred_2d_raster_mode_ = RasterModeHint::kPreferCPU;
+diff --git a/third_party/blink/renderer/core/html/canvas/html_canvas_element.cc b/third_party/blink/renderer/core/html/canvas/html_canvas_element.cc
+index 09c4ad490c..b18ddb4eb1 100644
+--- a/third_party/blink/renderer/core/html/canvas/html_canvas_element.cc
++++ b/third_party/blink/renderer/core/html/canvas/html_canvas_element.cc
+@@ -1483,6 +1483,9 @@ String HTMLCanvasElement::ToDataURLInternal(
+         ImageDataBuffer::Create(image_bitmap);
+     if (!data_buffer)
+       return String("data:,");
++    if (FuryWantsCanvasNoise()) {
++      data_buffer->ApplyFuryNoise(FuryNoiseMask());
++    }
+ 
+     String data_url = data_buffer->ToDataURL(encoding_mime_type, quality);
+     base::TimeDelta elapsed_time = base::TimeTicks::Now() - start_time;
+@@ -1589,6 +1592,7 @@ void HTMLCanvasElement::toBlob(V8BlobCallback* callback,
+         image_bitmap, options,
+         CanvasAsyncBlobCreator::kHTMLCanvasToBlobCallback, callback, start_time,
+         GetExecutionContext());
++    async_creator->FuryApplyNoise(FuryWantsCanvasNoise(), FuryNoiseMask());
+   }
+ 
+   if (async_creator) {
+diff --git a/third_party/blink/renderer/core/imagebitmap/image_bitmap.cc b/third_party/blink/renderer/core/imagebitmap/image_bitmap.cc
+index e8cc930f43..267c8641f8 100644
+--- a/third_party/blink/renderer/core/imagebitmap/image_bitmap.cc
++++ b/third_party/blink/renderer/core/imagebitmap/image_bitmap.cc
+@@ -333,6 +333,7 @@ ImageBitmap::ImageBitmap(ImageElementBase* image,
+     return;
+ 
+   image_->SetOriginClean(!image->WouldTaintOrigin());
++  fury_exact_ = input->IsBitmapImage() && !parsed_options.should_scale_input;
+   UpdateImageBitmapMemoryUsage();
+ }
+ 
+@@ -380,6 +381,8 @@ ImageBitmap::ImageBitmap(HTMLCanvasElement* canvas,
+     return;
+ 
+   image_->SetOriginClean(canvas->OriginClean());
++  fury_exact_ = !parsed_options.should_scale_input &&
++                !canvas->FuryDirtyIn(parsed_options.crop_rect);
+   UpdateImageBitmapMemoryUsage();
+ }
+ 
+@@ -404,6 +407,8 @@ ImageBitmap::ImageBitmap(OffscreenCanvas* offscreen_canvas,
+   if (!image_)
+     return;
+   image_->SetOriginClean(offscreen_canvas->OriginClean());
++  fury_exact_ = !parsed_options.should_scale_input &&
++                !offscreen_canvas->FuryDirtyIn(parsed_options.crop_rect);
+   UpdateImageBitmapMemoryUsage();
+ }
+ 
+@@ -442,6 +447,7 @@ ImageBitmap::ImageBitmap(ImageData* data,
+   if (!image_)
+     return;
+ 
++  fury_exact_ = !parsed_options.should_scale_input;
+   UpdateImageBitmapMemoryUsage();
+ }
+ 
+@@ -460,6 +466,7 @@ ImageBitmap::ImageBitmap(ImageBitmap* bitmap,
+     return;
+ 
+   image_->SetOriginClean(bitmap->OriginClean());
++  fury_exact_ = bitmap->FuryExact() && !parsed_options.should_scale_input;
+   UpdateImageBitmapMemoryUsage();
+ }
+ 
+diff --git a/third_party/blink/renderer/core/imagebitmap/image_bitmap.h b/third_party/blink/renderer/core/imagebitmap/image_bitmap.h
+index 046bab1bcc..78fa7974a6 100644
+--- a/third_party/blink/renderer/core/imagebitmap/image_bitmap.h
++++ b/third_party/blink/renderer/core/imagebitmap/image_bitmap.h
+@@ -95,6 +95,15 @@ class CORE_EXPORT ImageBitmap final : public ScriptWrappable,
+ 
+   bool IsNeutered() const override { return is_neutered_; }
+   bool OriginClean() const { return image_->OriginClean(); }
++
++  // Fury: whether these pixels are the same on every machine -- an unscaled
++  // copy of ImageData, of a decoded raster image, of another such bitmap, or
++  // of a canvas nothing platform-dependent was drawn on where the bitmap
++  // reads it. A 2D canvas copies such a bitmap with drawImage as exactly as
++  // the canvas itself, and noises it no more (see Canvas2DRecorderContext::
++  // FuryExactSource). anti.bot checks that path pixel for pixel: a clean
++  // canvas, createImageBitmap, drawImage, getImageData (10.12.2026).
++  bool FuryExact() const { return fury_exact_; }
+   bool IsPremultiplied() const { return image_->IsPremultiplied(); }
+   ImageOrientationEnum ImageOrientation() const {
+     return image_->Orientation().Orientation();
+@@ -179,6 +188,7 @@ class CORE_EXPORT ImageBitmap final : public ScriptWrappable,
+       CrossThreadOnceFunction<void(sk_sp<SkImage>, const ImageOrientationEnum)>
+           callback);
+   scoped_refptr<StaticBitmapImage> image_;
++  bool fury_exact_ = false;
+   bool is_neutered_ = false;
+   int32_t memory_usage_ = 0;
+   NO_UNIQUE_ADDRESS V8ExternalMemoryAccounterBase external_memory_accounter_;
+diff --git a/third_party/blink/renderer/core/offscreencanvas/offscreen_canvas.cc b/third_party/blink/renderer/core/offscreencanvas/offscreen_canvas.cc
+index 5f1c6f5ed3..3f78ab5368 100644
+--- a/third_party/blink/renderer/core/offscreencanvas/offscreen_canvas.cc
++++ b/third_party/blink/renderer/core/offscreencanvas/offscreen_canvas.cc
+@@ -613,6 +613,7 @@ ScriptPromise<Blob> OffscreenCanvas::convertToBlob(
+     auto* async_creator = MakeGarbageCollected<CanvasAsyncBlobCreator>(
+         image_bitmap, options, function_type, start_time, execution_context,
+         resolver);
++    async_creator->FuryApplyNoise(FuryWantsCanvasNoise(), FuryNoiseMask());
+     async_creator->ScheduleAsyncBlobCreation(options->quality());
+     return resolver->Promise();
+   }
+diff --git a/third_party/blink/renderer/modules/canvas/canvas2d/base_rendering_context_2d.cc b/third_party/blink/renderer/modules/canvas/canvas2d/base_rendering_context_2d.cc
+index 95fa446219..623617465b 100644
+--- a/third_party/blink/renderer/modules/canvas/canvas2d/base_rendering_context_2d.cc
++++ b/third_party/blink/renderer/modules/canvas/canvas2d/base_rendering_context_2d.cc
+@@ -6,6 +6,9 @@
+ 
+ #include <inttypes.h>
+ 
++#include "components/fury/fury_noise.h"
++#include "third_party/blink/renderer/platform/graphics/fury_flat.h"
++
+ #include <cmath>
+ #include <cstdint>
+ #include <cstdlib>
+@@ -1517,6 +1520,76 @@ ImageData* BaseRenderingContext2D::getImageDataInternal(
+           snapshot->PaintImageForCurrentFrame().GetSkImageInfo().bounds();
+       DCHECK(!bounds.intersect(SkIRect::MakeXYWH(sx, sy, sw, sh)));
+     }
++
++    // Perturb the copy the caller receives, never the canvas itself. ImageData
++    // owns its pixels, so this is safe and — because the noise is a pure
++    // function of absolute position — reading the same region again produces
++    // the same bytes.
++    //
++    // (sx, sy) are the absolute canvas coordinates of this region, which is
++    // what makes getImageData(50, 50, 10, 10) agree with the same pixels read
++    // as part of a whole-canvas call.
++    //
++    // BaseRenderingContext2D backs both CanvasRenderingContext2D and
++    // OffscreenCanvasRenderingContext2D, so this covers canvas inside Workers
++    // with the same change.
++    //
++    // Only once something platform-dependent has been drawn, and only where:
++    // a canvas holding nothing but solid rects reads back the same on every
++    // machine, and noise there is what gives us away. See
++    // CanvasRenderingContextHost::FuryWantsCanvasNoise.
++    uint64_t noise_seed = 0;
++    CanvasRenderingContextHost* fury_host = GetCanvasRenderingContextHost();
++    if (fury::GetCanvasNoiseSeed(&noise_seed) &&
++        (!fury_host || fury_host->FuryWantsCanvasNoise())) {
++      SkPixmap out = image_data->GetSkPixmap();
++      // The region with a one-pixel margin, clipped to the canvas, read
++      // PREMULTIPLIED from the same snapshot and noised there (fury_flat.h).
++      // Only the pixels the noise moved are written over what the browser
++      // already read into the ImageData, converted the way toDataURL's
++      // encoder path converts the same noised pixels, so the two agree byte
++      // for byte and every other pixel is Chrome's own.
++      const int cw = snapshot->Size().width();
++      const int ch = snapshot->Size().height();
++      const int ox = std::max(0, sx - 1);
++      const int oy = std::max(0, sy - 1);
++      const int ow = std::min(cw, sx + sw + 1) - ox;
++      const int oh = std::min(ch, sy + sh + 1) - oy;
++      const int ix = std::max(0, sx);
++      const int iy = std::max(0, sy);
++      const int iw = std::min(cw, sx + sw) - ix;
++      const int ih = std::min(ch, sy + sh) - iy;
++      if (out.writable_addr() && out.rowBytes() > 0 && ow > 0 && oh > 0 &&
++          iw > 0 && ih > 0 && out.colorType() == kRGBA_8888_SkColorType) {
++        const SkImageInfo premul =
++            SkImageInfo::Make(ow, oh, kRGBA_8888_SkColorType,
++                              kPremul_SkAlphaType, out.info().refColorSpace());
++        const size_t premul_row_bytes = premul.minRowBytes();
++        Vector<uint8_t> original(
++            static_cast<wtf_size_t>(premul_row_bytes * oh));
++        if (snapshot->PaintImageForCurrentFrame().readPixels(
++                premul, original.data(), premul_row_bytes, ox, oy)) {
++          Vector<uint8_t> noised_premul = original;
++          const Vector<gfx::Rect> mask =
++              fury_host ? fury_host->FuryNoiseMask() : Vector<gfx::Rect>();
++          fury_flat::ApplyEdgeNoise(noise_seed, base::span(original),
++                                    base::span(noised_premul),
++                                    premul_row_bytes, ox, oy, ow, oh, ix, iy,
++                                    iw, ih, cw, ch, /*bgra=*/false,
++                                    /*opaque_blends=*/true, base::span(mask));
++          // SAFETY: (ix - sx, iy - sy) lies inside the ImageData, and iw x ih
++          // fits in what remains of it.
++          uint8_t* dst = UNSAFE_BUFFERS(
++              static_cast<uint8_t*>(out.writable_addr()) +
++              static_cast<size_t>(iy - sy) * out.rowBytes() +
++              static_cast<size_t>(ix - sx) * 4);
++          fury_flat::WriteNoised(
++              base::span(original), base::span(noised_premul),
++              premul_row_bytes, ix - ox, iy - oy, iw, ih, dst, out.rowBytes(),
++              out.alphaType() != kPremul_SkAlphaType);
++        }
++      }
++    }
+   }
+ 
+   return image_data;
+diff --git a/third_party/blink/renderer/modules/canvas/canvas2d/canvas_2d_recorder_context.cc b/third_party/blink/renderer/modules/canvas/canvas2d/canvas_2d_recorder_context.cc
+index 04f229e36d..52d2b14f29 100644
+--- a/third_party/blink/renderer/modules/canvas/canvas2d/canvas_2d_recorder_context.cc
++++ b/third_party/blink/renderer/modules/canvas/canvas2d/canvas_2d_recorder_context.cc
+@@ -101,7 +101,11 @@
+ #include "third_party/blink/renderer/platform/fonts/font_description.h"
+ #include "third_party/blink/renderer/platform/geometry/skia_geometry_utils.h"
+ #include "third_party/blink/renderer/platform/geometry/stroke_data.h"
++#include "components/fury/fury_noise.h"
++#include "third_party/blink/renderer/core/imagebitmap/image_bitmap.h"
+ #include "third_party/blink/renderer/platform/graphics/bitmap_image.h"
++#include "third_party/blink/renderer/platform/graphics/fury_flat.h"
++#include "third_party/blink/renderer/platform/graphics/unaccelerated_static_bitmap_image.h"
+ #include "third_party/blink/renderer/platform/graphics/blend_mode.h"
+ #include "third_party/blink/renderer/platform/graphics/canvas_2d_resource_provider.h"
+ #include "third_party/blink/renderer/platform/graphics/color.h"
+@@ -133,6 +137,8 @@
+ #include "third_party/skia/include/core/SkBitmap.h"
+ #include "third_party/skia/include/core/SkBlendMode.h"
+ #include "third_party/skia/include/core/SkClipOp.h"
++#include "third_party/skia/include/core/SkImage.h"
++#include "third_party/skia/include/core/SkPixmap.h"
+ #include "third_party/skia/include/core/SkColor.h"
+ #include "third_party/skia/include/core/SkM44.h"
+ #include "third_party/skia/include/core/SkMatrix.h"
+@@ -147,6 +153,8 @@
+ #include "ui/gfx/geometry/quad_f.h"
+ #include "ui/gfx/geometry/rect.h"
+ #include "ui/gfx/geometry/rect_f.h"
++#include "ui/gfx/geometry/rect_conversions.h"
++#include "ui/gfx/geometry/size_conversions.h"
+ #include "ui/gfx/geometry/size_f.h"
+ #include "ui/gfx/geometry/skia_conversions.h"
+ #include "ui/gfx/geometry/vector2d_f.h"
+@@ -852,6 +860,12 @@ void Canvas2DRecorderContext::ResetState() {
+ 
+   ValidateStateStack();
+   origin_tainted_by_content_ = false;
++
++  // A reset canvas — reset(), or width/height assigned — is blank again, and
++  // whatever was drawn before no longer reaches a readback.
++  if (CanvasRenderingContextHost* host = GetCanvasRenderingContextHost()) {
++    host->FuryResetDraws();
++  }
+ }
+ 
+ void Canvas2DRecorderContext::ClearCanvas(gfx::Size size) {
+@@ -870,6 +884,165 @@ void Canvas2DRecorderContext::ResetInternal() {
+   }
+ }
+ 
++void Canvas2DRecorderContext::FuryNoteDraw(
++    const CanvasRenderingContext2DState& state,
++    CanvasRenderingContext2DState::PaintType paint_type,
++    CanvasPerformanceMonitor::DrawType draw_type,
++    const gfx::RectF& bounds,
++    const SkIRect& clip_bounds) {
++  CanvasRenderingContextHost* host = GetCanvasRenderingContextHost();
++  if (!host) {
++    return;
++  }
++  using DrawType = CanvasPerformanceMonitor::DrawType;
++  bool platform_dependent = true;
++  if (draw_type == DrawType::kImageData) {
++    // putImageData: the page's own bytes, copied.
++    platform_dependent = false;
++  } else if (draw_type == DrawType::kImage && fury_exact_image_draw_) {
++    // An unscaled raster copy (drawImage decided that) stays exact only under
++    // the same conditions as a solid rect: a pixel-aligned translation at
++    // most, nothing blurred, nothing blended in.
++    const AffineTransform& t = state.GetTransform();
++    platform_dependent =
++        !(t.IsIdentityOrTranslation() && t.E() == std::round(t.E()) &&
++          t.F() == std::round(t.F())) ||
++        state.ShouldDrawShadows() || state.IsFilterUnresolved() ||
++        state.IsFilterResolved() || state.GlobalAlpha() != 1.0 ||
++        state.GlobalComposite() != SkBlendMode::kSrcOver ||
++        state.HasComplexClip();
++  } else if (draw_type == DrawType::kRectangle &&
++             paint_type == CanvasRenderingContext2DState::kFillPaintType) {
++    // fillRect is exact only in the plain case: a solid colour, fully
++    // opaque, source-over, on whole pixels, with nothing blurred. Any
++    // antialiased edge, blend, gradient, shadow or filter is rasteriser
++    // arithmetic, and that differs between machines.
++    //
++    // A pattern of an exact source (CanvasPattern::FuryExact) with no
++    // transform of its own but a pixel-aligned translation is a tiled copy,
++    // and as exact as drawImage of the same source; anti.bot fills a cell
++    // that way and checks every pixel (10.12.2026).
++    const CanvasStyle& style = state.Style(paint_type);
++    const CanvasPattern* pattern = style.GetCanvasPattern();
++    const bool exact_pattern =
++        pattern && pattern->FuryExact() &&
++        pattern->GetTransform().IsIdentityOrTranslation() &&
++        pattern->GetTransform().E() == std::round(pattern->GetTransform().E()) &&
++        pattern->GetTransform().F() == std::round(pattern->GetTransform().F());
++    const AffineTransform& t = state.GetTransform();
++    const bool whole_pixels =
++        t.IsIdentityOrTranslation() && t.E() == std::round(t.E()) &&
++        t.F() == std::round(t.F()) && bounds.x() == std::round(bounds.x()) &&
++        bounds.y() == std::round(bounds.y()) &&
++        bounds.right() == std::round(bounds.right()) &&
++        bounds.bottom() == std::round(bounds.bottom());
++    platform_dependent =
++        !whole_pixels || style.GetCanvasGradient() ||
++        (pattern && !exact_pattern) || state.ShouldDrawShadows() ||
++        state.IsFilterUnresolved() || state.IsFilterResolved() ||
++        state.GlobalAlpha() != 1.0 ||
++        state.GlobalComposite() != SkBlendMode::kSrcOver ||
++        state.HasComplexClip();
++  }
++  if (!platform_dependent) {
++    return;
++  }
++  // Where the draw can reach: its own dirty rectangle, as the browser
++  // computes it (transform, shadow, clip), widened for antialiasing and, for
++  // text, for glyphs that overhang their advance box. A filter, or a
++  // composite mode that touches pixels outside the shape, can reach the whole
++  // clip.
++  SkIRect area = clip_bounds;
++  const SkBlendMode composite = state.GlobalComposite();
++  if (!state.IsFilterUnresolved() && !state.IsFilterResolved() &&
++      !IsFullCanvasCompositeMode(composite) && composite != SkBlendMode::kSrc) {
++    gfx::RectF reach = bounds;
++    reach.Outset(draw_type == DrawType::kText
++                     ? std::max(2.0f, reach.height() / 2)
++                     : 2.0f);
++    if (!ComputeDirtyRect(reach, clip_bounds, &area)) {
++      return;
++    }
++  }
++  host->FuryNoteDraw(true, gfx::SkIRectToRect(area));
++}
++
++// static
++bool Canvas2DRecorderContext::FuryExactSource(CanvasImageSource* source,
++                                              Image* image,
++                                              const gfx::Rect& source_rect) {
++  if (source->IsImageBitmap()) {
++    return static_cast<ImageBitmap*>(source)->FuryExact();
++  }
++  if (source->IsCanvasElement() || source->IsOffscreenCanvas()) {
++    // Both are CanvasRenderingContextHosts, which is where the noise keeps
++    // track of what was drawn.
++    auto* host = static_cast<CanvasRenderingContextHost*>(source);
++    if (!host->IsRenderingContext2D() && host->RenderingContext()) {
++      // WebGL, WebGPU, bitmaprenderer: the copy already carries the noise
++      // the canvas's own readback does (FuryNoisedGpuCanvas).
++      return true;
++    }
++    return !host->FuryDirtyIn(source_rect);
++  }
++  if (source->IsVideoElement() || source->IsVideoFrame()) {
++    return false;
++  }
++  // 159 dropped IsImageElement(): what is left is <img>, SVG <image> and
++  // CSS images.
++  return image && image->IsBitmapImage();
++}
++
++// static
++scoped_refptr<Image> Canvas2DRecorderContext::FuryNoisedGpuCanvas(
++    CanvasImageSource* source,
++    scoped_refptr<Image> image) {
++  // A WebGL canvas drawn into a 2D one is the same picture readPixels returns,
++  // in real Chrome to the byte, and anti.bot compares the two: readPixels,
++  // then drawImage and getImageData, pixel for pixel. Ours differed in 803
++  // (10.12.2026): readPixels carried WebGL's noise, the copy carried the real
++  // pixels and then the 2D canvas's own noise. So the copy is noised as
++  // readPixels is, once, and FuryExactSource keeps the 2D noise off it.
++  uint64_t seed = 0;
++  if (!image || !image->IsStaticBitmapImage() ||
++      !(source->IsCanvasElement() || source->IsOffscreenCanvas()) ||
++      !fury::GetCanvasNoiseSeed(&seed)) {
++    return image;
++  }
++  auto* host = static_cast<CanvasRenderingContextHost*>(source);
++  if (host->IsRenderingContext2D() || !host->RenderingContext()) {
++    return image;
++  }
++  PaintImage paint_image = image->PaintImageForCurrentFrame();
++  const int w = paint_image.width();
++  const int h = paint_image.height();
++  if (w <= 0 || h <= 0) {
++    return image;
++  }
++  const SkImageInfo info =
++      SkImageInfo::Make(w, h, kRGBA_8888_SkColorType, kPremul_SkAlphaType,
++                        paint_image.GetSkImageInfo().refColorSpace());
++  const size_t row_bytes = info.minRowBytes();
++  Vector<uint8_t> original(static_cast<wtf_size_t>(row_bytes * h));
++  if (!paint_image.readPixels(info, original.data(), row_bytes, 0, 0)) {
++    return image;
++  }
++  Vector<uint8_t> noised = original;
++  fury_flat::ApplyEdgeNoise(seed, base::span(original), base::span(noised),
++                            row_bytes, 0, 0, w, h, 0, 0, w, h, w, h,
++                            /*bgra=*/false, /*opaque_blends=*/false);
++  if (noised == original) {
++    return image;
++  }
++  sk_sp<SkImage> copy =
++      SkImages::RasterFromPixmapCopy(SkPixmap(info, noised.data(), row_bytes));
++  if (!copy) {
++    return image;
++  }
++  return UnacceleratedStaticBitmapImage::Create(
++      std::move(copy), image->Orientation());
++}
++
+ void Canvas2DRecorderContext::reset() {
+   UseCounter::Count(GetTopExecutionContext(),
+                     WebFeature::kCanvasRenderingContext2DReset);
+@@ -2342,6 +2513,7 @@ void Canvas2DRecorderContext::drawImage(CanvasImageSource* image_source,
+     if (!image || !image->width() || !image->height()) {
+       return;
+     }
++    image = FuryNoisedGpuCanvas(image_source, std::move(image));
+   }
+ 
+   // The dest rect is filled in as zero for invalid images if unspecified, but
+@@ -2372,6 +2544,30 @@ void Canvas2DRecorderContext::drawImage(CanvasImageSource* image_source,
+   const bool is_opaque = image_source->IsOpaque();
+   ResolveFilterAndEnsureOriginTaintedByContent(image_source);
+ 
++  // A decoded PNG or JPEG copied at its own size onto whole pixels is the same
++  // bytes on every machine. pixelscan relies on exactly that: it fills a strip
++  // with solid colours, round-trips it through toDataURL into an <img>, draws
++  // that onto a fresh canvas and checks each 5x5 block is still one colour.
++  // Counting every drawImage as platform-dependent noised those blocks, and
++  // pixelscan said "Masking detected" (29.09.2026). The same holds for a
++  // canvas where nothing platform-dependent was drawn in the part copied:
++  // anti.bot copies one clean canvas onto another and checks every pixel
++  // (10.12.2026), also through createImageBitmap (ImageBitmap::FuryExact). A
++  // video or frame source still counts, and so does a canvas or bitmap where
++  // text or curves were drawn: their pixels were never noised, and copying
++  // them unnoised would be a way around the noise. So does SVG, which renders
++  // text with the machine's fonts, and any scaling.
++  fury_exact_image_draw_ =
++      FuryExactSource(image_source, image.get(),
++                      gfx::ToEnclosingRect(src_rect)) &&
++      src_rect.size() == dst_rect.size() &&
++      src_rect.x() == std::round(src_rect.x()) &&
++      src_rect.y() == std::round(src_rect.y()) &&
++      dst_rect.x() == std::round(dst_rect.x()) &&
++      dst_rect.y() == std::round(dst_rect.y()) &&
++      dst_rect.width() == std::round(dst_rect.width()) &&
++      dst_rect.height() == std::round(dst_rect.height());
++
+   Draw<OverdrawOp::kDrawImage>(
+       /*draw_func=*/
+       [this, image_source, image, src_rect, dst_rect, respect_orientation](
+@@ -2391,6 +2587,7 @@ void Canvas2DRecorderContext::drawImage(CanvasImageSource* image_source,
+       is_opaque ? CanvasRenderingContext2DState::kOpaqueImage
+                 : CanvasRenderingContext2DState::kNonOpaqueImage,
+       CanvasPerformanceMonitor::DrawType::kImage, /*resolve_filter=*/false);
++  fury_exact_image_draw_ = false;
+ }
+ 
+ bool Canvas2DRecorderContext::RectContainsTransformedRect(
+@@ -2552,11 +2749,19 @@ CanvasPattern* Canvas2DRecorderContext::createPattern(
+   if (!image_for_rendering) {
+     return nullptr;
+   }
++  image_for_rendering =
++      FuryNoisedGpuCanvas(image_source, std::move(image_for_rendering));
+ 
+   bool origin_clean = !WouldTaintCanvasOrigin(image_source);
+-  return MakeGarbageCollected<CanvasPattern>(std::move(image_for_rendering),
+-                                             repeat_mode, origin_clean,
+-                                             respect_orientation);
++  const bool fury_exact = FuryExactSource(
++      image_source, image_for_rendering.get(),
++      gfx::Rect(gfx::ToCeiledSize(image_source->ElementSize(
++          default_object_size, respect_orientation))));
++  auto* pattern = MakeGarbageCollected<CanvasPattern>(
++      std::move(image_for_rendering), repeat_mode, origin_clean,
++      respect_orientation);
++  pattern->SetFuryExact(fury_exact);
++  return pattern;
+ }
+ 
+ namespace {
+diff --git a/third_party/blink/renderer/modules/canvas/canvas2d/canvas_2d_recorder_context.h b/third_party/blink/renderer/modules/canvas/canvas2d/canvas_2d_recorder_context.h
+index 7b6c76eb82..cc254b1421 100644
+--- a/third_party/blink/renderer/modules/canvas/canvas2d/canvas_2d_recorder_context.h
++++ b/third_party/blink/renderer/modules/canvas/canvas2d/canvas_2d_recorder_context.h
+@@ -503,6 +503,28 @@ class MODULES_EXPORT Canvas2DRecorderContext : public CanvasPath {
+     return nullptr;
+   }
+ 
++  // Fury: tells the host whether this draw is one a machine renders its own
++  // way. See CanvasRenderingContextHost::FuryWantsCanvasNoise.
++  // Set by drawImage for the one call it is about to make when that call is a
++  // plain copy of a decoded raster image: see FuryNoteDraw.
++  bool fury_exact_image_draw_ = false;
++
++  void FuryNoteDraw(const CanvasRenderingContext2DState& state,
++                    CanvasRenderingContext2DState::PaintType paint_type,
++                    CanvasPerformanceMonitor::DrawType draw_type,
++                    const gfx::RectF& bounds,
++                    const SkIRect& clip_bounds);
++  // Whether `source_rect` of `source` holds the same bytes on every machine:
++  // a decoded raster image, or a canvas where nothing platform-dependent was
++  // drawn.
++  static bool FuryExactSource(CanvasImageSource* source,
++                              Image* image,
++                              const gfx::Rect& source_rect);
++  // A WebGL, WebGPU or bitmaprenderer canvas as an image source, carrying the
++  // noise its own readPixels does; anything else unchanged.
++  static scoped_refptr<Image> FuryNoisedGpuCanvas(CanvasImageSource* source,
++                                                  scoped_refptr<Image> image);
++
+   virtual bool HasAlpha() const = 0;
+ 
+   virtual bool IsDesynchronized() const { NOTREACHED(); }
+@@ -819,6 +841,7 @@ void Canvas2DRecorderContext::Draw(
+          !OriginClean());
+ 
+   const CanvasRenderingContext2DState& state = GetState();
++  FuryNoteDraw(state, paint_type, draw_type, bounds, clip_bounds);
+   SkBlendMode global_composite = state.GlobalComposite();
+   if (ShouldUseCompositedDraw(paint_type, image_type)) {
+     WillDraw(gfx::SkIRectToRect(clip_bounds), draw_type);
+diff --git a/third_party/blink/renderer/modules/canvas/canvas2d/canvas_pattern.h b/third_party/blink/renderer/modules/canvas/canvas2d/canvas_pattern.h
+index 58b36fc03e..04e929bb52 100644
+--- a/third_party/blink/renderer/modules/canvas/canvas2d/canvas_pattern.h
++++ b/third_party/blink/renderer/modules/canvas/canvas2d/canvas_pattern.h
+@@ -59,12 +59,20 @@ class MODULES_EXPORT CanvasPattern final : public ScriptWrappable {
+ 
+   bool OriginClean() const { return origin_clean_; }
+ 
++  // Fury: the source was exact where the pattern reads it (a decoded raster
++  // image, or a canvas nothing platform-dependent was drawn on), so a
++  // pixel-aligned fill with it is exact too. See
++  // Canvas2DRecorderContext::FuryNoteDraw.
++  bool FuryExact() const { return fury_exact_; }
++  void SetFuryExact(bool exact) { fury_exact_ = exact; }
++
+   void setTransform(DOMMatrix2DInit*, ExceptionState&);
+ 
+  private:
+   std::unique_ptr<Pattern> pattern_;
+   AffineTransform pattern_transform_;
+   const bool origin_clean_;
++  bool fury_exact_ = false;
+ };
+ 
+ }  // namespace blink
+diff --git a/third_party/blink/renderer/platform/graphics/fury_flat.h b/third_party/blink/renderer/platform/graphics/fury_flat.h
+new file mode 100644
+index 0000000000..2fa8e6c7ed
+--- /dev/null
++++ b/third_party/blink/renderer/platform/graphics/fury_flat.h
+@@ -0,0 +1,364 @@
++// Copyright 2026 The Fury Authors
++// Use of this source code is governed by a BSD-style license that can be
++// found in the LICENSE file.
++
++#ifndef THIRD_PARTY_BLINK_RENDERER_PLATFORM_GRAPHICS_FURY_FLAT_H_
++#define THIRD_PARTY_BLINK_RENDERER_PLATFORM_GRAPHICS_FURY_FLAT_H_
++
++#include <algorithm>
++#include <array>
++#include <cstddef>
++#include <cstdint>
++#include <utility>
++
++#include "base/compiler_specific.h"
++#include "base/containers/span.h"
++#include "third_party/blink/renderer/platform/wtf/vector.h"
++#include "third_party/skia/include/core/SkImageInfo.h"
++#include "third_party/skia/include/core/SkPixmap.h"
++#include "ui/gfx/geometry/rect.h"
++
++// Canvas noise that looks like a different rasteriser, not like noise.
++//
++// The first noise touched one opaque pixel in eight, anywhere, by +/-1 in one
++// colour channel. pixelscan still said "Masking detected" after everything
++// else it tests was passing (29.09.2026), and the pattern it had to go on is
++// measurable: a single-colour string drawn on a transparent canvas has every
++// opaque pixel exactly the fill colour in real Chrome -- 429 of 429 measured --
++// and 55 of them were not, once noised. No rasteriser paints the inside of a
++// glyph a different colour.
++//
++// What does differ between machines is coverage at edges and the arithmetic of
++// blends. So:
++//   - transparent pixels are never touched;
++//   - a partly covered pixel (0 < alpha < 255) gets its coverage moved by one
++//     step, in premultiplied space, which is exactly what another rasteriser
++//     produces there -- the colour stays the fill colour -- and only where it
++//     is different from every neighbour. "Different from some neighbour" also
++//     took in the background of a half-transparent fill next to a glyph, where
++//     nothing was drawn and no rasteriser differs: BrowserScan draws one
++//     letter on such a fill and reads the pixels around it (issue 46,
++//     26.11.2026, 22 of them moved);
++//   - an opaque pixel is touched only where it is a transition inside opaque
++//     content: different from every neighbour, and every neighbour opaque, as
++//     antialiased text over a filled rect or overlapping blended shapes are;
++//   - anything flat, every neighbour the same, stays exact.
++//
++// WebGL passes opaque_blends = false. Its scenes are smooth shaded
++// triangles, and an opaque pixel inside a gradient differs from all four
++// neighbours by construction: noising those broke the ramp, and pixelscan
++// reported "Masking detected" with WebGL noise alone and not with 2D noise
++// alone (measured on the Windows build box, 29.09.2026). Coverage at the
++// edges is what differs between GPUs there, so that is all WebGL moves.
++//
++// Pixels are PREMULTIPLIED here, on every path. getImageData noises a
++// premultiplied copy, NoiseForEncoder below does the same for what toDataURL
++// and toBlob are about to encode, whichever way those pixels arrived, and
++// WriteNoised puts back only the pixels the noise moved, so all three agree
++// byte for byte. Coordinates are absolute
++// canvas coordinates; a neighbour outside the canvas is not considered, so a
++// partial read decides every pixel as a whole-canvas read does.
++//
++// Which pixels move is decided by what is there, never by where it is: the
++// hash takes the pixel's own value, not its coordinates, so a picture read
++// upside down (WebGL's readPixels against the same canvas drawn into 2D) is
++// noised the same. Not its neighbours' values either: a tile drawn twice
++// under a clip, with other tiles around each copy, then differed along its
++// border (anti.bot's twin tile, 6 pixels, 10.12.2026). For a half-transparent
++// pixel only its alpha counts: toDataURL's pixels arrive unpremultiplied and
++// are premultiplied again here, which moves a channel by one, and a hash of
++// all four bytes then decided differently from getImageData's copy
++// (verify-0030 on the macOS core, 10.12.2026). Alpha survives that exactly,
++// and so does an opaque pixel's colour. A real
++// rasteriser draws the same glyph at another whole-pixel offset into the same
++// bytes, and anti.bot checks exactly that: eight copies of one string side by
++// side read back as eight equal cells in Chrome, and as eight different ones
++// when the noise followed (x, y) (10.12.2026, its "Graphics Integrity" said
++// suspicious). The same goes for a tile drawn twice in different places.
++//
++// `mask`, when not empty, limits the noise to those canvas rectangles: the
++// places something platform-dependent was drawn (CanvasRenderingContextHost::
++// FuryNoteDraw). A canvas with one line of text and a field of exact solid
++// cells beside it reads back the cells untouched, as on every machine.
++namespace fury_flat {
++
++inline uint64_t Mix(uint64_t z) {
++  z += 0x9e3779b97f4a7c15ULL;
++  z = (z ^ (z >> 30)) * 0xbf58476d1ce4e5b9ULL;
++  z = (z ^ (z >> 27)) * 0x94d049bb133111ebULL;
++  return z ^ (z >> 31);
++}
++
++// One premultiplied 8-bit channel unpremultiplied, rounding half up, and back.
++inline int Unpremul(int c, int a) {
++  if (a <= 0) {
++    return 0;
++  }
++  const int u = (c * 255 + a / 2) / a;
++  return u > 255 ? 255 : u;
++}
++inline int Premul(int u, int a) {
++  return (u * a + 127) / 255;
++}
++
++// Whether a noised half-transparent pixel survives what a page does with it:
++// unpremultiplied by getImageData or the PNG, premultiplied again when that PNG
++// is drawn onto another canvas, and read back. A channel exactly between two
++// unpremultiplied values is left alone too, since GPU and CPU readbacks round
++// that one differently. Unchecked, 20 such pixels of a line of text read back
++// changed from their own PNG, which real Chrome never does and BrowserScan
++// tests (issue 46, measured on core 158, 26.11.2026).
++//
++// NEAR the middle is not safe either. On Windows with a GPU (D3D11, NVIDIA,
++// a tester's machine, 05.12.2026) the first getImageData of a canvas
++// unpremultiplies on the GPU about 0.03% low: 102.53 came back 102, 207.56
++// came back 207, where the CPU and our Unpremul say 103 and 208. Chrome's own
++// pixels go through that read on both sides of a comparison and agree; a
++// noised one we wrote as 208 was read back from its PNG as 207, and
++// BrowserScan said "Canvas Tampering". So a channel is noised only when its
++// exact value is clear of the middle by 0.4% of a level plus 0.1% of the
++// value (0.26 at 255), over three times the error measured there. Metal and
++// the software path round exactly and lose only noise to this.
++inline bool ClearOfTheMiddle(int c, int a) {
++  const int r = c * 255 % a;
++  const int off = 2 * r - a;  // 2a times the distance from .5, signed
++  return (off < 0 ? -off : off) * 1000 > 8 * a + 510 * c;
++}
++inline bool RoundTrips(int c, int a) {
++  return ClearOfTheMiddle(c, a) && Premul(Unpremul(c, a), a) == c;
++}
++
++// `original` and `noised` are the same premultiplied 4-byte pixels covering
++// the canvas rectangle [ox, ox+ow) x [oy, oy+oh), `row_bytes` apart. Pixels
++// inside [nx, nx+nw) x [ny, ny+nh) are noised in `noised`; the rest of the
++// rectangle is the margin a partial read supplies for its neighbours. The
++// canvas is [0, cw) x [0, ch). `bgra` says where red and blue sit.
++inline void ApplyEdgeNoise(uint64_t seed,
++                           base::span<const uint8_t> original,
++                           base::span<uint8_t> noised,
++                           size_t row_bytes,
++                           int ox,
++                           int oy,
++                           int ow,
++                           int oh,
++                           int nx,
++                           int ny,
++                           int nw,
++                           int nh,
++                           int cw,
++                           int ch,
++                           bool bgra,
++                           bool opaque_blends = true,
++                           base::span<const gfx::Rect> mask = {}) {
++  auto usable = [&](int x, int y) {
++    return x >= 0 && y >= 0 && x < cw && y < ch && x >= ox && y >= oy &&
++           x < ox + ow && y < oy + oh;
++  };
++  auto at = [&](int x, int y) -> size_t {
++    return static_cast<size_t>(y - oy) * row_bytes +
++           static_cast<size_t>(x - ox) * 4;
++  };
++  auto equal = [&](size_t a, size_t b) {
++    return original[a] == original[b] && original[a + 1] == original[b + 1] &&
++           original[a + 2] == original[b + 2] &&
++           original[a + 3] == original[b + 3];
++  };
++  // Red, green, blue, alpha whatever the byte order: toDataURL's pixels are
++  // BGRA on macOS and getImageData's RGBA, and a key read in memory order
++  // noised the same pixel two ways (verify-0030, 10.12.2026).
++  auto pixel = [&](size_t a) -> uint64_t {
++    const size_t r = bgra ? a + 2 : a;
++    const size_t b = bgra ? a : a + 2;
++    return static_cast<uint64_t>(original[r]) |
++           static_cast<uint64_t>(original[a + 1]) << 8 |
++           static_cast<uint64_t>(original[b]) << 16 |
++           static_cast<uint64_t>(original[a + 3]) << 24;
++  };
++  auto masked_in = [&](int x, int y) {
++    if (mask.empty()) {
++      return true;
++    }
++    for (const gfx::Rect& r : mask) {
++      if (r.Contains(x, y)) {
++        return true;
++      }
++    }
++    return false;
++  };
++  static constexpr std::array<std::pair<int, int>, 4> kNeighbours = {
++      {{-1, 0}, {1, 0}, {0, -1}, {0, 1}}};
++  for (int y = ny; y < ny + nh; ++y) {
++    for (int x = nx; x < nx + nw; ++x) {
++      if (!usable(x, y) || !masked_in(x, y)) {
++        continue;
++      }
++      const size_t p = at(x, y);
++      if (p + 3 >= original.size() || p + 3 >= noised.size()) {
++        continue;
++      }
++      const uint8_t alpha = original[p + 3];
++      if (alpha == 0) {
++        continue;
++      }
++      bool all_equal = true;
++      bool none_equal = true;
++      bool all_opaque = true;
++      for (const auto& d : kNeighbours) {
++        const int qx = x + d.first;
++        const int qy = y + d.second;
++        if (!usable(qx, qy)) {
++          continue;
++        }
++        const size_t q = at(qx, qy);
++        if (q + 3 >= original.size()) {
++          continue;
++        }
++        const bool same = equal(p, q);
++        all_equal = all_equal && same;
++        none_equal = none_equal && !same;
++        all_opaque = all_opaque && original[q + 3] == 255;
++      }
++      if (all_equal) {
++        continue;
++      }
++      const uint64_t key =
++          alpha == 255 ? pixel(p) : (uint64_t{1} << 32) | alpha;
++      const uint64_t h = Mix(seed ^ key);
++      if (h & 1) {
++        continue;
++      }
++      if (alpha < 255) {
++        if (!none_equal) {
++          continue;
++        }
++        // Coverage, one step, and the SAME colour at the new coverage: the
++        // premultiplied channels scale with alpha, as they would out of a
++        // rasteriser that covered this pixel a little more or less.
++        //
++        // The first version only clamped RGB to the new alpha, which keeps
++        // the premultiplied numbers and so changes the colour: getImageData
++        // unpremultiplies, and a pixel at alpha 70 moved 2-4 levels off the
++        // fill colour, one at alpha 1 -> 2 moved 127. verify-0030 caught it on
++        // the first macOS 155 build (30.09.2026); no Windows run had executed
++        // that script.
++        const int next = (h & 2) ? alpha + 1 : alpha - 1;
++        const int a2 = next < 1 ? 1 : next > 254 ? 254 : next;
++        noised[p + 3] = static_cast<uint8_t>(a2);
++        for (size_t c = 0; c < 3; ++c) {
++          const int scaled = (original[p + c] * a2 + alpha / 2) / alpha;
++          noised[p + c] = static_cast<uint8_t>(scaled > a2 ? a2 : scaled);
++        }
++        if (!RoundTrips(noised[p], a2) || !RoundTrips(noised[p + 1], a2) ||
++            !RoundTrips(noised[p + 2], a2)) {
++          for (size_t c = 0; c < 4; ++c) {
++            noised[p + c] = original[p + c];
++          }
++        }
++      } else if (opaque_blends && none_equal && all_opaque) {
++        const size_t colour = (h >> 3) % 3;
++        const size_t channel = (bgra && colour != 1) ? 2 - colour : colour;
++        uint8_t& v = noised[p + channel];
++        v = ((h >> 5) & 1) ? (v < 255 ? v + 1 : v - 1) : (v > 0 ? v - 1 : v + 1);
++      }
++    }
++  }
++}
++
++// Writes into `dst` the pixels the noise moved, and nothing else. `original`
++// and `noised` are premultiplied, `src_row_bytes` apart, and the pixel at
++// (sx, sy) in them is the first of `dst`, which holds w x h pixels of the same
++// 8-bit layout, `dst_row_bytes` apart, unpremultiplied when `dst_unpremul`.
++//
++// `dst` already holds what the browser itself read back, and every pixel the
++// noise left alone has to stay exactly that. Converting the whole region from
++// premultiplied ourselves did not: a flat rgba(102,102,102,0.4) fill is
++// premultiplied 41 at alpha 102, exactly between 102 and 103 unpremultiplied,
++// and Chrome reads 103 where Skia's conversion on the CPU gives 102. Every
++// half-transparent pixel of a noised canvas moved (7103 of 7200 in
++// verify-0030's veil scene, core 158, 26.11.2026).
++inline void WriteNoised(base::span<const uint8_t> original,
++                        base::span<const uint8_t> noised,
++                        size_t src_row_bytes,
++                        int sx,
++                        int sy,
++                        int w,
++                        int h,
++                        uint8_t* dst,
++                        size_t dst_row_bytes,
++                        bool dst_unpremul) {
++  for (int y = 0; y < h; ++y) {
++    for (int x = 0; x < w; ++x) {
++      const size_t s = static_cast<size_t>(sy + y) * src_row_bytes +
++                       static_cast<size_t>(sx + x) * 4;
++      if (s + 3 >= original.size() || s + 3 >= noised.size()) {
++        continue;
++      }
++      if (original[s] == noised[s] && original[s + 1] == noised[s + 1] &&
++          original[s + 2] == noised[s + 2] &&
++          original[s + 3] == noised[s + 3]) {
++        continue;
++      }
++      // SAFETY: (x, y) lies inside the w x h pixels `dst` holds.
++      uint8_t* d = UNSAFE_BUFFERS(dst + static_cast<size_t>(y) * dst_row_bytes +
++                                  static_cast<size_t>(x) * 4);
++      const int a = noised[s + 3];
++      for (size_t c = 0; c < 3; ++c) {
++        UNSAFE_BUFFERS(d[c]) = static_cast<uint8_t>(
++            dst_unpremul && a < 255 ? Unpremul(noised[s + c], a) : noised[s + c]);
++      }
++      UNSAFE_BUFFERS(d[3]) = static_cast<uint8_t>(a);
++    }
++  }
++}
++
++// Noises the pixels an encoder is about to read, into `out`, in the encoder's
++// own format. False, with nothing written, when there is nothing to noise in
++// them (not 8-bit RGBA or BGRA).
++//
++// The encoder's pixels may be unpremultiplied: ImageDataBuffer converts them
++// before encoding and CanvasAsyncBlobCreator leaves it to the encoder, and
++// which of the two does what has changed between milestones. Noising
++// unpremultiplied numbers as if they were premultiplied clamped each channel
++// to alpha, and a PNG's half-transparent pixels came out a different colour
++// from getImageData's -- (0, 106, 149, 12) there and (0, 21, 21, 12) in the
++// PNG, on core 157 (measured 26.11.2026). So: a premultiplied copy to decide
++// and noise in, and WriteNoised to put the moved pixels into a copy of the
++// encoder's own.
++inline bool NoiseForEncoder(uint64_t seed,
++                            const SkPixmap& src,
++                            blink::Vector<uint8_t>& out,
++                            base::span<const gfx::Rect> mask = {}) {
++  const SkColorType type = src.colorType();
++  if (!src.addr() || src.rowBytes() == 0 || src.width() <= 0 ||
++      src.height() <= 0 ||
++      (type != kBGRA_8888_SkColorType && type != kRGBA_8888_SkColorType)) {
++    return false;
++  }
++  const size_t row_bytes = src.rowBytes();
++  const size_t total = row_bytes * static_cast<size_t>(src.height());
++  const bool unpremul = src.alphaType() == kUnpremul_SkAlphaType;
++  const SkImageInfo premul =
++      unpremul ? src.info().makeAlphaType(kPremul_SkAlphaType) : src.info();
++  blink::Vector<uint8_t> original(static_cast<blink::wtf_size_t>(total));
++  SkPixmap original_pixmap(premul, original.data(), row_bytes);
++  if (!src.readPixels(original_pixmap)) {
++    return false;
++  }
++  blink::Vector<uint8_t> noised = original;
++  ApplyEdgeNoise(seed, base::span(original), base::span(noised), row_bytes, 0,
++                 0, src.width(), src.height(), 0, 0, src.width(), src.height(),
++                 src.width(), src.height(), type == kBGRA_8888_SkColorType,
++                 /*opaque_blends=*/true, mask);
++  out.resize(static_cast<blink::wtf_size_t>(total));
++  // SAFETY: `src` holds `total` bytes, rowBytes() apart for height() rows.
++  UNSAFE_BUFFERS(std::copy(static_cast<const uint8_t*>(src.addr()),
++                           static_cast<const uint8_t*>(src.addr()) + total,
++                           out.data()));
++  WriteNoised(base::span(original), base::span(noised), row_bytes, 0, 0,
++              src.width(), src.height(), out.data(), row_bytes, unpremul);
++  return true;
++}
++
++}  // namespace fury_flat
++
++#endif  // THIRD_PARTY_BLINK_RENDERER_PLATFORM_GRAPHICS_FURY_FLAT_H_
+diff --git a/third_party/blink/renderer/platform/graphics/image_data_buffer.cc b/third_party/blink/renderer/platform/graphics/image_data_buffer.cc
+index 8f1c0282af..0dea0ca184 100644
+--- a/third_party/blink/renderer/platform/graphics/image_data_buffer.cc
++++ b/third_party/blink/renderer/platform/graphics/image_data_buffer.cc
+@@ -32,6 +32,9 @@
+ 
+ #include "third_party/blink/renderer/platform/graphics/image_data_buffer.h"
+ 
++#include "components/fury/fury_noise.h"
++#include "third_party/blink/renderer/platform/graphics/fury_flat.h"
++
+ #include "base/compiler_specific.h"
+ #include "base/logging.h"
+ #include "base/memory/ptr_util.h"
+@@ -131,6 +134,31 @@ std::unique_ptr<ImageDataBuffer> ImageDataBuffer::Create(
+   return buffer;
+ }
+ 
++// Called by toDataURL() when the canvas wants noise — see
++// CanvasRenderingContextHost::FuryWantsCanvasNoise. It used to run inside
++// Create() for every caller, which also noised video snapshots and the
++// accessibility and inspector paths, and gave the canvas no say. toBlob() and
++// convertToBlob() noise their source pixels once in CanvasAsyncBlobCreator,
++// because their progressive encoder never passes through here.
++// getImageData() is perturbed separately but by the SAME function on the same
++// absolute coordinates, so all of them agree — a site that compares a pixel
++// from getImageData against the decoded PNG sees no contradiction.
++void ImageDataBuffer::ApplyFuryNoise(const Vector<gfx::Rect>& mask) {
++  uint64_t seed = 0;
++  if (!fury::GetCanvasNoiseSeed(&seed)) {
++    return;
++  }
++  // See fury_flat.h for what is noised and why, and for why the alpha type of
++  // this pixmap is asked and not assumed.
++  if (!is_valid_ ||
++      !fury_flat::NoiseForEncoder(seed, pixmap_, fury_noised_pixels_,
++                                  base::span(mask))) {
++    return;
++  }
++  pixmap_.reset(pixmap_.info(), fury_noised_pixels_.data(),
++                pixmap_.rowBytes());
++}
++
+ std::unique_ptr<ImageDataBuffer> ImageDataBuffer::Create(
+     const SkPixmap& pixmap,
+     const gfx::HDRMetadata& hdr_metadata) {
+diff --git a/third_party/blink/renderer/platform/graphics/image_data_buffer.h b/third_party/blink/renderer/platform/graphics/image_data_buffer.h
+index 8bcc28380b..024786f93c 100644
+--- a/third_party/blink/renderer/platform/graphics/image_data_buffer.h
++++ b/third_party/blink/renderer/platform/graphics/image_data_buffer.h
+@@ -38,6 +38,7 @@
+ #include "third_party/blink/renderer/platform/wtf/allocator/allocator.h"
+ #include "third_party/blink/renderer/platform/wtf/text/wtf_string.h"
+ #include "third_party/blink/renderer/platform/wtf/vector.h"
++#include "ui/gfx/geometry/rect.h"
+ #include "third_party/skia/include/core/SkPixmap.h"
+ #include "third_party/skia/include/core/SkRefCnt.h"
+ #include "ui/gfx/hdr_metadata.h"
+@@ -54,6 +55,13 @@ class PLATFORM_EXPORT ImageDataBuffer {
+       const SkPixmap&,
+       const gfx::HDRMetadata& hdr_metadata = gfx::HDRMetadata());
+ 
++  // Applies the configured canvas noise to an owned copy, and repoints
++  // pixmap_ at it. Doing it in place would mutate the live canvas and make the
++  // perturbation cumulative — the second toDataURL() would then differ from the
++  // first, which is worse than not perturbing at all.
++  // `mask`: the canvas rectangles to noise, see fury_flat.h.
++  void ApplyFuryNoise(const Vector<gfx::Rect>& mask);
++
+   String ToDataURL(const ImageEncodingMimeType mime_type,
+                    const double& quality) const;
+   bool EncodeImage(const ImageEncodingMimeType mime_type,
+@@ -71,6 +79,7 @@ class PLATFORM_EXPORT ImageDataBuffer {
+   sk_sp<SkImage> retained_image_;
+   SkPixmap pixmap_;
+   gfx::HDRMetadata hdr_metadata_;
++  Vector<uint8_t> fury_noised_pixels_;
+   bool is_valid_ = false;
+ };
+ 

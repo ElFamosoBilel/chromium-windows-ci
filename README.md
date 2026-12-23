@@ -1,0 +1,15 @@
+# chromium-windows-ci
+
+Builds Chromium 159.0.8154.113 for Windows x64 on GitHub-hosted runners, in chained stages (one job is limited to 6 hours).
+
+Unofficial builds, for personal testing. Not affiliated with Google or the Chromium project.
+
+- `nu`: unmodified Chromium.
+- `modifie`: Chromium with the series in `patches/`.
+
+Run it from *Actions > build > Run workflow*. The result is the `chromium-<variant>` artifact, kept 14 days. If a run fails, start a new one with its run number in `reprendre` to continue from its saved state.
+
+## Origin and licenses
+- `patches/` comes unchanged from [furyteamtop/fury-antidetect-browser](https://github.com/furyteamtop/fury-antidetect-browser), folder `core/patches`, commit `910925b6cac33fbfb82fdd0f58d9c37450e0496a`, BSD-3-Clause (`patches/LICENSE`).
+- The idea of chaining stages, the stage timing and the Windows SDK install step come from [ungoogled-chromium-windows](https://github.com/ungoogled-software/ungoogled-chromium-windows), BSD-3-Clause (`LICENSE.ungoogled-chromium-windows`).
+- Chromium itself: see its own [LICENSE](https://chromium.googlesource.com/chromium/src/+/HEAD/LICENSE).

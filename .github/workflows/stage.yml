@@ -1,0 +1,94 @@
+name: stage
+on:
+  workflow_call:
+    inputs:
+      variante: {type: string, required: true}
+      reprise: {type: boolean, required: true}
+      run_id: {type: string, required: false, default: ''}
+    outputs:
+      fini: {value: '${{ jobs.stage.outputs.fini }}'}
+permissions:
+  contents: read
+  actions: read
+jobs:
+  stage:
+    runs-on: windows-2022
+    timeout-minutes: 358
+    outputs:
+      fini: ${{ steps.build.outputs.fini }}
+    defaults:
+      run: {shell: pwsh}
+    steps:
+      - name: Heure limite
+        run: |
+          # 6 h au maximum par machine : on garde 1 h 30 pour archiver et envoyer.
+          "LIMITE=$([DateTimeOffset]::UtcNow.ToUnixTimeSeconds() + 16200)" >> $env:GITHUB_ENV
+          git config --global core.autocrlf false
+          git config --global core.longpaths true
+          git config --global core.symlinks false
+          Get-PSDrive C, D -ErrorAction SilentlyContinue | Select-Object Name, Used, Free | Format-Table
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with: {python-version: '3.12'}
+      - name: SDK Windows 10.0.28000.0
+        run: |
+          $kits = 'C:\Program Files (x86)\Windows Kits\10'
+          if (Test-Path "$kits\Include\10.0.28000.0") { exit 0 }
+          $exe = "$env:TEMP\winsdksetup.exe"
+          Invoke-WebRequest 'https://download.microsoft.com/download/38ab8f6d-3676-4860-ae84-3361308b9d7f/KIT_BUNDLE_WINDOWSSDK_MEDIACREATION/winsdksetup.exe' -OutFile $exe
+          if ((Get-AuthenticodeSignature $exe).Status -ne 'Valid') { throw 'signature du SDK invalide' }
+          $p = Start-Process $exe -Wait -PassThru -ArgumentList '/features OptionId.DesktopCPPx64 OptionId.DesktopCPPx86 OptionId.DesktopCPPArm64 OptionId.WindowsDesktopDebuggers OptionId.UWPCPP OptionId.SigningTools /q /norestart /ceip off'
+          if ($p.ExitCode -ne 0 -or -not (Test-Path "$kits\Include\10.0.28000.0")) { throw "SDK : code $($p.ExitCode)" }
+      - name: Reprendre l'étape précédente
+        if: inputs.reprise
+        uses: actions/download-artifact@v8
+        with:
+          name: etat-${{ inputs.variante }}
+          path: C:\etat
+          run-id: ${{ inputs.run_id || github.run_id }}
+          github-token: ${{ github.token }}
+      - name: Déballer
+        if: inputs.reprise
+        run: |
+          7z x C:\etat\etat.zip -oC:\ -y -bso0 -bsp0
+          if ($LASTEXITCODE) { throw "7z : $LASTEXITCODE" }
+          Remove-Item C:\etat\etat.zip
+      - name: Compiler
+        id: build
+        env:
+          VARIANTE: ${{ inputs.variante }}
+        run: |
+          python build.py $env:VARIANTE $env:LIMITE
+          $code = $LASTEXITCODE
+          "fini=$(($code -eq 0).ToString().ToLower())" >> $env:GITHUB_OUTPUT
+          if ($code -notin 0, 124) { throw "échec, code $code" }
+          exit 0
+      - name: Archiver l'état
+        id: archive
+        # Aussi en cas d'erreur : une correction repart de là, pas de zéro.
+        if: always() && steps.build.outputs.fini == 'false'
+        run: |
+          if (-not (Test-Path C:\w\src\.pret)) { 'sources incomplètes, rien à garder'; exit 0 }
+          New-Item -ItemType Directory -Force C:\etat | Out-Null
+          7z a -tzip C:\etat\etat.zip C:\w -mx=3 -mtc=on -bso0 -bsp0
+          if ($LASTEXITCODE -gt 1) { throw "7z : $LASTEXITCODE" }
+          'pret=oui' >> $env:GITHUB_OUTPUT
+          '{0:N1} Go' -f ((Get-Item C:\etat\etat.zip).Length / 1GB)
+      - uses: actions/upload-artifact@v7
+        if: always() && steps.archive.outputs.pret == 'oui'
+        with:
+          name: etat-${{ inputs.variante }}
+          path: C:\etat\etat.zip
+          compression-level: 0
+          retention-days: 4
+          overwrite: true
+      - uses: actions/upload-artifact@v7
+        if: steps.build.outputs.fini == 'true'
+        with:
+          name: chromium-${{ inputs.variante }}
+          path: |
+            C:\w\src\out\Duo\mini_installer.exe
+            C:\w\src\out\Duo\chrome.7z
+          compression-level: 0
+          retention-days: 14
+          if-no-files-found: error
