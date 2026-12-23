@@ -7,7 +7,11 @@ Unofficial builds, for personal testing. Not affiliated with Google or the Chrom
 - `nu`: unmodified Chromium.
 - `modifie`: Chromium with the series in `patches/`.
 
-Run it from *Actions > build > Run workflow*. The result is the `chromium-<variant>` artifact, kept 14 days. If a run fails, start a new one with its run number in `reprendre` to continue from its saved state.
+Run it from *Actions > build > Run workflow*. The result is the `chromium-<variant>` artifact, kept 14 days. If a run fails, start a new one with its run number in `reprendre` to continue from its saved state (kept 4 days). A run that is still unfinished after the last stage fails too, and is continued the same way.
+
+A continued run re-applies patches that were changed or removed in `patches/` since the state was saved. It stops if `VERSION` in `build.py` has changed: start from scratch in that case.
+
+Tests: `python -m unittest discover -s tests` (needs PyYAML, and `pwsh` for the Windows SDK step).
 
 ## Origin and licenses
 - `patches/` comes unchanged from [furyteamtop/fury-antidetect-browser](https://github.com/furyteamtop/fury-antidetect-browser), folder `core/patches`, commit `910925b6cac33fbfb82fdd0f58d9c37450e0496a`, BSD-3-Clause (`patches/LICENSE`).
