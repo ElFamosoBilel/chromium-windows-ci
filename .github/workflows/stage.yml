@@ -54,8 +54,9 @@ jobs:
         if: inputs.reprise
         run: |
           7z x C:\etat\etat.zip -oC:\ -y -bso0 -bsp0
-          if ($LASTEXITCODE) { throw "7z : $LASTEXITCODE" }
+          if ($LASTEXITCODE -gt 1) { throw "7z : $LASTEXITCODE" }  # 1 = avertissement, toléré
           Remove-Item C:\etat\etat.zip
+          exit 0
       - name: Compiler
         id: build
         env:
@@ -74,9 +75,13 @@ jobs:
           if (-not (Test-Path C:\w\src\.pret)) { 'sources incomplètes, rien à garder'; exit 0 }
           New-Item -ItemType Directory -Force C:\etat | Out-Null
           7z a -tzip C:\etat\etat.zip C:\w -mx=3 -mtc=on -bso0 -bsp0
+          # 7z renvoie 1 pour un simple avertissement (fichiers verrouillés ignorés) ;
+          # sans ce garde, ce 1 fuit en code de sortie et marque l'étape en échec,
+          # ce qui coupe la chaîne alors que l'état est bien sauvegardé.
           if ($LASTEXITCODE -gt 1) { throw "7z : $LASTEXITCODE" }
           'pret=oui' >> $env:GITHUB_OUTPUT
           '{0:N1} Go' -f ((Get-Item C:\etat\etat.zip).Length / 1GB)
+          exit 0
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always() && steps.archive.outputs.pret == 'oui'
         with:
