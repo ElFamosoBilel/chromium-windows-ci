@@ -51,17 +51,23 @@ def supprimer_git():
             os.remove(Path(dossier) / ".git")
 
 
+def verifier_version():
+    lu = ".".join(l.split("=")[1] for l in (SRC / "chrome/VERSION").read_text().split())
+    if lu != VERSION:
+        sys.exit(f"version lue {lu}, attendue {VERSION}")
+
+
 def sources():
     if (SRC / ".pret").exists():
+        # Un état repris peut dater d'avant un changement de VERSION.
+        verifier_version()
         return
     RACINE.mkdir(exist_ok=True)
     place("départ")
     lancer("git", "clone", "-q", "https://chromium.googlesource.com/chromium/tools/depot_tools.git", DEPOT)
     lancer("git", "clone", "-q", "--depth", "1", "--branch", VERSION,
            "https://chromium.googlesource.com/chromium/src.git", SRC)
-    lu = ".".join(l.split("=")[1] for l in (SRC / "chrome/VERSION").read_text().split())
-    if lu != VERSION:
-        sys.exit(f"version lue {lu}, attendue {VERSION}")
+    verifier_version()
     place("après chromium/src")
     # Le premier appel installe Python et les outils de depot_tools.
     lancer(DEPOT / "gclient.bat", "--version")
@@ -83,17 +89,40 @@ def serie():
 
 
 def patchs():
-    """Applique ce qui ne l'est pas encore, et rend la liste des fichiers modifiés."""
-    faits_f = SRC / ".patchs-faits"
+    """Aligne les sources sur la série, et rend la liste des fichiers modifiés.
+
+    Un état repris peut porter un patch corrigé ou retiré depuis : on défait à partir du premier écart,
+    grâce à la copie de chaque patch appliqué, puis on applique ce qui manque.
+    """
+    faits_f, copies = SRC / ".patchs-faits", SRC / ".patchs-copies"
     faits = faits_f.read_text().split() if faits_f.exists() else []
+    copies.mkdir(exist_ok=True)
+
+    def noter():
+        faits_f.write_text("".join(f"{nom}\n" for nom in faits))
+        (SRC / ".patchs-compiles").unlink(missing_ok=True)
+
+    if all((copies / nom).exists() for nom in faits):
+        intacts = 0
+        for fait, voulu in zip(faits, serie()):
+            if fait != voulu or (copies / fait).read_bytes() != (ICI / "patches" / voulu).read_bytes():
+                break
+            intacts += 1
+        while len(faits) > intacts:
+            lancer("git", "apply", "-R", "--whitespace=nowarn", copies / faits[-1], cwd=SRC)
+            faits.pop()
+            noter()
+    else:
+        print("[patchs] état sans copie des patchs : si l'un d'eux a changé depuis, repartir de zéro", flush=True)
     fichiers = set()
     for nom in serie():
         patch = ICI / "patches" / nom
         fichiers |= set(re.findall(r"^\+\+\+ b/(\S+)", patch.read_text(encoding="utf-8", errors="replace"), re.M))
         if nom not in faits:
             lancer("git", "apply", "--whitespace=nowarn", patch, cwd=SRC)
-            with faits_f.open("a") as f:
-                f.write(nom + "\n")
+            shutil.copyfile(patch, copies / nom)
+            faits.append(nom)
+            noter()
     return fichiers
 
 

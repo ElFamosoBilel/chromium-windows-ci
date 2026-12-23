@@ -80,3 +80,14 @@ jobs:
     with:
       variante: ${{ inputs.variante }}
       reprise: true
+  inacheve:
+    # Sans ce job, un run à court d'étapes serait vert sans avoir produit Chromium.
+    needs: e10
+    if: needs.e10.outputs.fini == 'false'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions: {}
+    steps:
+      - run: |
+          echo "::error::Compilation inachevée : relancer avec reprendre=$GITHUB_RUN_ID"
+          exit 1
