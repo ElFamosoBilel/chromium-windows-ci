@@ -1,8 +1,8 @@
 diff --git a/chrome/browser/ui/views/frame/BUILD.gn b/chrome/browser/ui/views/frame/BUILD.gn
-index be1f119534..5865954659 100644
+index 72497dd..4a972ff 100644
 --- a/chrome/browser/ui/views/frame/BUILD.gn
 +++ b/chrome/browser/ui/views/frame/BUILD.gn
-@@ -1830,6 +1830,7 @@ if (is_win) {
+@@ -1838,6 +1838,7 @@ if (is_win) {
        "//components/prefs",
      ]
      deps = [
@@ -11,7 +11,7 @@ index be1f119534..5865954659 100644
        "//chrome/browser:shell_integration",
        "//chrome/browser/profiles",
 diff --git a/chrome/browser/ui/views/frame/browser_window_property_manager_win.cc b/chrome/browser/ui/views/frame/browser_window_property_manager_win.cc
-index f81af1cfc8..7c1ca21c92 100644
+index f30fa63..6706060 100644
 --- a/chrome/browser/ui/views/frame/browser_window_property_manager_win.cc
 +++ b/chrome/browser/ui/views/frame/browser_window_property_manager_win.cc
 @@ -4,6 +4,8 @@
@@ -23,7 +23,7 @@ index f81af1cfc8..7c1ca21c92 100644
  #include "base/command_line.h"
  #include "base/functional/bind.h"
  #include "base/strings/utf_string_conversions.h"
-@@ -104,6 +106,31 @@ void BrowserWindowPropertyManager::UpdateWindowProperties() {
+@@ -109,6 +111,31 @@ void BrowserWindowPropertyManager::UpdateWindowProperties() {
                                              &pinned_name, &icon_path);
      command_line_string = command_line.GetCommandLineString();
    }
@@ -56,7 +56,7 @@ index f81af1cfc8..7c1ca21c92 100644
                                    pinned_name, hwnd_);
  }
 diff --git a/chrome/browser/ui/window_metadata/BUILD.gn b/chrome/browser/ui/window_metadata/BUILD.gn
-index 3547d1ff10..7d8bb4590e 100644
+index 3547d1f..7d8bb45 100644
 --- a/chrome/browser/ui/window_metadata/BUILD.gn
 +++ b/chrome/browser/ui/window_metadata/BUILD.gn
 @@ -20,6 +20,7 @@ source_set("window_metadata") {
@@ -68,7 +68,7 @@ index 3547d1ff10..7d8bb4590e 100644
      "//chrome/browser/picture_in_picture",
      "//chrome/browser/sessions",
 diff --git a/chrome/browser/ui/window_metadata/window_metadata_controller.cc b/chrome/browser/ui/window_metadata/window_metadata_controller.cc
-index 3a41b2269f..b07af6f03a 100644
+index 3a41b22..b07af6f 100644
 --- a/chrome/browser/ui/window_metadata/window_metadata_controller.cc
 +++ b/chrome/browser/ui/window_metadata/window_metadata_controller.cc
 @@ -4,6 +4,8 @@

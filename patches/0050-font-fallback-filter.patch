@@ -1,8 +1,8 @@
 diff --git a/third_party/blink/renderer/platform/fonts/font_cache.cc b/third_party/blink/renderer/platform/fonts/font_cache.cc
-index 36cc5f5ab5..32364aef25 100644
+index 9085577..1fe25eb 100644
 --- a/third_party/blink/renderer/platform/fonts/font_cache.cc
 +++ b/third_party/blink/renderer/platform/fonts/font_cache.cc
-@@ -45,6 +45,8 @@
+@@ -46,6 +46,8 @@
  #include "base/trace_event/process_memory_dump.h"
  #include "base/trace_event/trace_event.h"
  #include "build/build_config.h"
@@ -11,7 +11,7 @@ index 36cc5f5ab5..32364aef25 100644
  #include "skia/ext/font_utils.h"
  #include "third_party/blink/public/common/features.h"
  #include "third_party/blink/public/platform/platform.h"
-@@ -174,10 +176,168 @@ void FontCache::AcceptLanguagesChanged(const String& accept_languages) {
+@@ -175,10 +177,168 @@ void FontCache::AcceptLanguagesChanged(const String& accept_languages) {
    LayoutLocale::AcceptLanguagesChanged(accept_languages);
  }
  
@@ -181,7 +181,7 @@ index 36cc5f5ab5..32364aef25 100644
            font_description,
            FontFaceCreationParams(
 diff --git a/third_party/blink/renderer/platform/fonts/font_fallback_list.cc b/third_party/blink/renderer/platform/fonts/font_fallback_list.cc
-index 0c7b5481b3..609457e112 100644
+index d778a7b..faa55be 100644
 --- a/third_party/blink/renderer/platform/fonts/font_fallback_list.cc
 +++ b/third_party/blink/renderer/platform/fonts/font_fallback_list.cc
 @@ -28,6 +28,8 @@
@@ -190,10 +190,10 @@ index 0c7b5481b3..609457e112 100644
  
 +#include <optional>
 +
+ #include "base/logging.h"
  #include "base/timer/elapsed_timer.h"
  #include "third_party/blink/renderer/platform/font_family_names.h"
- #include "third_party/blink/renderer/platform/fonts/alternate_font_family.h"
-@@ -44,6 +46,26 @@
+@@ -47,6 +49,26 @@
  
  namespace blink {
  
@@ -220,15 +220,15 @@ index 0c7b5481b3..609457e112 100644
  FontFallbackList::FontFallbackList(FontSelector* font_selector)
      : font_selector_(font_selector) {}
  
-@@ -99,6 +121,7 @@ const SimpleFontData* FontFallbackList::DeterminePrimarySimpleFontDataCore(
-         return font_data->FontDataForCharacter(lookup_character);
+@@ -110,6 +132,7 @@ FontFallbackList::DeterminePrimarySimpleFontDataCore(
+       }
  
        FontCache& font_cache = FontCache::Get();
 +      fury_internal::ScopedFilterSuspend fury_last_resort;
        const SimpleFontData* last_resort_fallback =
            font_cache.GetLastResortFallbackFont(font_description);
        DCHECK(last_resort_fallback);
-@@ -152,6 +175,14 @@ const FontData* FontFallbackList::GetFontData(
+@@ -188,6 +211,14 @@ FontFallbackList::FontDataEntry FontFallbackList::GetFontData(
  
    for (; curr_family; curr_family = curr_family->Next()) {
      family_index_++;
@@ -243,7 +243,7 @@ index 0c7b5481b3..609457e112 100644
      if (!font_selector_) {
        // Don't query system fonts for empty font family name.
        if (!curr_family->FamilyName().empty()) {
-@@ -177,7 +208,9 @@ const FontData* FontFallbackList::GetFontData(
+@@ -213,7 +244,9 @@ FontFallbackList::FontDataEntry FontFallbackList::GetFontData(
    family_index_ = kCAllFamiliesScanned;
  
    if (font_selector_) {
@@ -254,11 +254,11 @@ index 0c7b5481b3..609457e112 100644
      FontFamily font_family(font_family_names::kWebkitStandard,
                             FontFamily::Type::kGenericFamily);
      if (const FontData* data =
-@@ -187,6 +220,7 @@ const FontData* FontFallbackList::GetFontData(
+@@ -223,6 +256,7 @@ FontFallbackList::FontDataEntry FontFallbackList::GetFontData(
    }
  
    // Still no result. Hand back our last resort fallback font.
 +  fury_internal::ScopedFilterSuspend fury_last_resort;
    auto* last_resort =
        FontCache::Get().GetLastResortFallbackFont(font_description);
-   return last_resort;
+   return FontDataEntry{last_resort, true};

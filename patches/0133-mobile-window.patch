@@ -1,8 +1,8 @@
 diff --git a/chrome/browser/ui/views/frame/browser_view.cc b/chrome/browser/ui/views/frame/browser_view.cc
-index 0dabb77645..d5487e854d 100644
+index 27d2638..0ed4a9b 100644
 --- a/chrome/browser/ui/views/frame/browser_view.cc
 +++ b/chrome/browser/ui/views/frame/browser_view.cc
-@@ -1695,6 +1695,20 @@ void BrowserView::Show() {
+@@ -1455,6 +1455,20 @@ void BrowserView::Show() {
      return;
    }
  
@@ -24,7 +24,7 @@ index 0dabb77645..d5487e854d 100644
  
    // The fullscreen transition clears out focus, but there are some cases (for
 diff --git a/chrome/browser/ui/window_sizer/BUILD.gn b/chrome/browser/ui/window_sizer/BUILD.gn
-index e864a0997b..4ce9a336fe 100644
+index 2eef7a1..85bfd1a 100644
 --- a/chrome/browser/ui/window_sizer/BUILD.gn
 +++ b/chrome/browser/ui/window_sizer/BUILD.gn
 @@ -36,6 +36,7 @@ source_set("impl") {
@@ -36,7 +36,7 @@ index e864a0997b..4ce9a336fe 100644
      "//ui/base",
      "//ui/display",
 diff --git a/chrome/browser/ui/window_sizer/window_sizer.cc b/chrome/browser/ui/window_sizer/window_sizer.cc
-index 4f5176418a..d9f56e7f58 100644
+index 4f51764..d9f56e7 100644
 --- a/chrome/browser/ui/window_sizer/window_sizer.cc
 +++ b/chrome/browser/ui/window_sizer/window_sizer.cc
 @@ -4,6 +4,11 @@
@@ -114,7 +114,7 @@ index 4f5176418a..d9f56e7f58 100644
      // See if there's last active window's placement information.
      if (GetLastActiveWindowBounds(bounds, show_state)) {
 diff --git a/chrome/browser/ui/window_sizer/window_sizer.h b/chrome/browser/ui/window_sizer/window_sizer.h
-index 180c247327..bb590aba8c 100644
+index 180c247..bb590ab 100644
 --- a/chrome/browser/ui/window_sizer/window_sizer.h
 +++ b/chrome/browser/ui/window_sizer/window_sizer.h
 @@ -6,11 +6,13 @@

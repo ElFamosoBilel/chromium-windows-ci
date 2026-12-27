@@ -1,8 +1,8 @@
 diff --git a/chrome/browser/devtools/BUILD.gn b/chrome/browser/devtools/BUILD.gn
-index 6cab394b73..394c2b7cc0 100644
+index 7457edd..e986c61 100644
 --- a/chrome/browser/devtools/BUILD.gn
 +++ b/chrome/browser/devtools/BUILD.gn
-@@ -150,6 +150,7 @@ static_library("devtools") {
+@@ -152,6 +152,7 @@ static_library("devtools") {
      "//chrome/browser/ui/browser_window:create_browser_window",
      "//chrome/browser/ui/dialogs",
      "//chrome/browser/ui/select_file_policy",
@@ -11,7 +11,7 @@ index 6cab394b73..394c2b7cc0 100644
      "//components/page_load_metrics/browser/observers/ad_metrics",
  
 diff --git a/chrome/browser/devtools/devtools_availability_checker.cc b/chrome/browser/devtools/devtools_availability_checker.cc
-index a90b51d46e..0a2e1e5e96 100644
+index a90b51d..0a2e1e5 100644
 --- a/chrome/browser/devtools/devtools_availability_checker.cc
 +++ b/chrome/browser/devtools/devtools_availability_checker.cc
 @@ -9,6 +9,8 @@
@@ -104,10 +104,10 @@ index a90b51d46e..0a2e1e5e96 100644
      return DevToolsBlockReason::kNotBlocked;
    }
 diff --git a/chrome/browser/policy/BUILD.gn b/chrome/browser/policy/BUILD.gn
-index 0bfc18fe22..d52916d705 100644
+index 85968ca..8a21032 100644
 --- a/chrome/browser/policy/BUILD.gn
 +++ b/chrome/browser/policy/BUILD.gn
-@@ -1271,6 +1271,7 @@ source_set("impl") {
+@@ -1321,6 +1321,7 @@ source_set("impl") {
      ":path_parser",
      ":policy_util",
      "//chrome/browser:browser_features",
@@ -116,7 +116,7 @@ index 0bfc18fe22..d52916d705 100644
      "//chrome/browser/bookmarks",
      "//chrome/browser/browsing_data",
 diff --git a/chrome/browser/policy/developer_tools_policy_checker.cc b/chrome/browser/policy/developer_tools_policy_checker.cc
-index b66001011d..5c446b956b 100644
+index b660010..5c446b9 100644
 --- a/chrome/browser/policy/developer_tools_policy_checker.cc
 +++ b/chrome/browser/policy/developer_tools_policy_checker.cc
 @@ -4,6 +4,9 @@
@@ -148,7 +148,7 @@ index b66001011d..5c446b956b 100644
        url_blocklist_manager_.GetURLBlocklistState(url);
    if (url_state == URLBlocklist::URLBlocklistState::URL_IN_ALLOWLIST) {
 diff --git a/chrome/browser/policy/developer_tools_policy_handler.cc b/chrome/browser/policy/developer_tools_policy_handler.cc
-index 359b2083c5..c8b7d97ac8 100644
+index 359b208..c8b7d97 100644
 --- a/chrome/browser/policy/developer_tools_policy_handler.cc
 +++ b/chrome/browser/policy/developer_tools_policy_handler.cc
 @@ -4,6 +4,8 @@
@@ -187,7 +187,7 @@ index 359b2083c5..c8b7d97ac8 100644
    base::CommandLine* command_line = base::CommandLine::ForCurrentProcess();
    if (command_line->HasSwitch(ash::switches::kForceDevToolsAvailable)) {
 diff --git a/components/fury/fury_switches.cc b/components/fury/fury_switches.cc
-index 689f3b74d8..c42d598a2c 100644
+index 689f3b7..c42d598 100644
 --- a/components/fury/fury_switches.cc
 +++ b/components/fury/fury_switches.cc
 @@ -11,5 +11,10 @@ const char kFingerprintFd[] = "fury-fp-fd";
@@ -202,7 +202,7 @@ index 689f3b74d8..c42d598a2c 100644
  }  // namespace switches
  }  // namespace fury
 diff --git a/components/fury/fury_switches.h b/components/fury/fury_switches.h
-index 1ce61872a2..11ff6d3386 100644
+index 1ce6187..11ff6d3 100644
 --- a/components/fury/fury_switches.h
 +++ b/components/fury/fury_switches.h
 @@ -38,6 +38,24 @@ COMPONENT_EXPORT(FURY) extern const char kFingerprintFileHandle[];

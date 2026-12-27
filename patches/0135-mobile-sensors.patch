@@ -1,8 +1,8 @@
 diff --git a/content/browser/BUILD.gn b/content/browser/BUILD.gn
-index 1031d3c3df..208c0490c9 100644
+index 3b5d874..5c9f20c 100644
 --- a/content/browser/BUILD.gn
 +++ b/content/browser/BUILD.gn
-@@ -1080,6 +1080,8 @@ source_set("browser") {
+@@ -1076,6 +1076,8 @@ source_set("browser") {
      "font_list_async.cc",
      "generic_sensor/frame_sensor_provider_proxy.cc",
      "generic_sensor/frame_sensor_provider_proxy.h",
@@ -13,7 +13,7 @@ index 1031d3c3df..208c0490c9 100644
      "geolocation/geolocation_service_impl.cc",
 diff --git a/content/browser/generic_sensor/fury_phone_motion.cc b/content/browser/generic_sensor/fury_phone_motion.cc
 new file mode 100644
-index 0000000000..68621f858c
+index 0000000..68621f8
 --- /dev/null
 +++ b/content/browser/generic_sensor/fury_phone_motion.cc
 @@ -0,0 +1,334 @@
@@ -353,7 +353,7 @@ index 0000000000..68621f858c
 +}  // namespace content
 diff --git a/content/browser/generic_sensor/fury_phone_motion.h b/content/browser/generic_sensor/fury_phone_motion.h
 new file mode 100644
-index 0000000000..c807de89a0
+index 0000000..c807de8
 --- /dev/null
 +++ b/content/browser/generic_sensor/fury_phone_motion.h
 @@ -0,0 +1,101 @@
@@ -459,7 +459,7 @@ index 0000000000..c807de89a0
 +
 +#endif  // CONTENT_BROWSER_GENERIC_SENSOR_FURY_PHONE_MOTION_H_
 diff --git a/content/browser/web_contents/web_contents_impl.cc b/content/browser/web_contents/web_contents_impl.cc
-index edebbb20f0..e8579239fb 100644
+index 65ec89f..5bdbf68 100644
 --- a/content/browser/web_contents/web_contents_impl.cc
 +++ b/content/browser/web_contents/web_contents_impl.cc
 @@ -108,6 +108,7 @@
@@ -470,7 +470,7 @@ index edebbb20f0..e8579239fb 100644
  #include "content/browser/renderer_host/media/media_stream_manager.h"
  #include "content/browser/renderer_host/navigation_entry_impl.h"
  #include "content/browser/renderer_host/navigation_request.h"
-@@ -8777,6 +8778,9 @@ void WebContentsImpl::DidNavigateMainFramePostCommit(
+@@ -8897,6 +8898,9 @@ void WebContentsImpl::DidNavigateMainFramePostCommit(
    // Patch 0132: a phone persona is driven by a finger (docs/18, step 4).
    if (is_primary_main_frame && !GetOuterWebContents()) {
      FuryUpdateTouchFromMouse(render_frame_host->GetLastCommittedURL());

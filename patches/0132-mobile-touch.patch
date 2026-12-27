@@ -1,8 +1,8 @@
 diff --git a/components/input/render_widget_host_input_event_router.cc b/components/input/render_widget_host_input_event_router.cc
-index c8e5f07465..43e2dab83c 100644
+index 0230c07..b331c92 100644
 --- a/components/input/render_widget_host_input_event_router.cc
 +++ b/components/input/render_widget_host_input_event_router.cc
-@@ -874,6 +874,14 @@ void RenderWidgetHostInputEventRouter::DispatchMouseWheelEvent(
+@@ -914,6 +914,14 @@ void RenderWidgetHostInputEventRouter::DispatchMouseWheelEvent(
    }
  }
  
@@ -17,7 +17,7 @@ index c8e5f07465..43e2dab83c 100644
  void RenderWidgetHostInputEventRouter::RouteGestureEvent(
      RenderWidgetHostViewInput* root_view,
      const blink::WebGestureEvent* event,
-@@ -881,6 +889,14 @@ void RenderWidgetHostInputEventRouter::RouteGestureEvent(
+@@ -921,6 +929,14 @@ void RenderWidgetHostInputEventRouter::RouteGestureEvent(
    if (!IsViewInMap(root_view)) {
      return;
    }
@@ -33,7 +33,7 @@ index c8e5f07465..43e2dab83c 100644
      root_view->ProcessGestureEvent(*event, latency);
      return;
 diff --git a/components/input/touch_emulator.h b/components/input/touch_emulator.h
-index 781396b6b0..28122fa8ce 100644
+index 781396b..28122fa 100644
 --- a/components/input/touch_emulator.h
 +++ b/components/input/touch_emulator.h
 @@ -42,6 +42,11 @@ class COMPONENT_EXPORT(INPUT) TouchEmulator : public ui::GestureProviderClient {
@@ -49,7 +49,7 @@ index 781396b6b0..28122fa8ce 100644
        const blink::WebGestureEvent& event,
        RenderWidgetHostViewInput* target_view) = 0;
 diff --git a/content/browser/devtools/protocol/input_handler.cc b/content/browser/devtools/protocol/input_handler.cc
-index a769abea2a..7af890e0ab 100644
+index 7332a44..463f63a 100644
 --- a/content/browser/devtools/protocol/input_handler.cc
 +++ b/content/browser/devtools/protocol/input_handler.cc
 @@ -724,6 +724,8 @@ class InputHandler::InputInjector
@@ -123,7 +123,7 @@ index a769abea2a..7af890e0ab 100644
    base::circular_deque<std::unique_ptr<DispatchKeyEventCallback>>
        pending_key_callbacks_;
 diff --git a/content/browser/renderer_host/input/touch_emulator_impl.cc b/content/browser/renderer_host/input/touch_emulator_impl.cc
-index 9db810a30d..e5fe66b3fc 100644
+index f752d8a..71f7e09 100644
 --- a/content/browser/renderer_host/input/touch_emulator_impl.cc
 +++ b/content/browser/renderer_host/input/touch_emulator_impl.cc
 @@ -4,12 +4,17 @@
@@ -517,7 +517,7 @@ index 9db810a30d..e5fe66b3fc 100644
  
  bool TouchEmulatorImpl::InPinchGestureMode() const {
 diff --git a/content/browser/renderer_host/input/touch_emulator_impl.h b/content/browser/renderer_host/input/touch_emulator_impl.h
-index a295b34992..32054f75ad 100644
+index a295b34..32054f7 100644
 --- a/content/browser/renderer_host/input/touch_emulator_impl.h
 +++ b/content/browser/renderer_host/input/touch_emulator_impl.h
 @@ -10,6 +10,9 @@
@@ -582,10 +582,10 @@ index a295b34992..32054f75ad 100644
  
    // Emulator is enabled iff gesture provider is created.
 diff --git a/content/browser/renderer_host/render_widget_host_impl.cc b/content/browser/renderer_host/render_widget_host_impl.cc
-index 4314af274b..60ed96882d 100644
+index 6f06be1..b719347 100644
 --- a/content/browser/renderer_host/render_widget_host_impl.cc
 +++ b/content/browser/renderer_host/render_widget_host_impl.cc
-@@ -1862,6 +1862,14 @@ void RenderWidgetHostImpl::WaitForInputProcessed(base::OnceClosure callback) {
+@@ -1888,6 +1888,14 @@ void RenderWidgetHostImpl::WaitForInputProcessed(base::OnceClosure callback) {
  
  void RenderWidgetHostImpl::ForwardGestureEvent(
      const WebGestureEvent& gesture_event) {
@@ -601,7 +601,7 @@ index 4314af274b..60ed96882d 100644
                                                               ui::LatencyInfo());
  }
 diff --git a/content/browser/web_contents/web_contents_impl.cc b/content/browser/web_contents/web_contents_impl.cc
-index 861b89ba9b..edebbb20f0 100644
+index 2765c34..65ec89f 100644
 --- a/content/browser/web_contents/web_contents_impl.cc
 +++ b/content/browser/web_contents/web_contents_impl.cc
 @@ -107,6 +107,7 @@
@@ -612,7 +612,7 @@ index 861b89ba9b..edebbb20f0 100644
  #include "content/browser/renderer_host/media/media_stream_manager.h"
  #include "content/browser/renderer_host/navigation_entry_impl.h"
  #include "content/browser/renderer_host/navigation_request.h"
-@@ -8682,6 +8683,48 @@ void WebContentsImpl::DidNavigateAnyFramePreCommit(
+@@ -8802,6 +8803,48 @@ void WebContentsImpl::DidNavigateAnyFramePreCommit(
    }
  }
  
@@ -661,7 +661,7 @@ index 861b89ba9b..edebbb20f0 100644
  void WebContentsImpl::DidNavigateMainFramePostCommit(
      RenderFrameHostImpl* render_frame_host,
      const LoadCommittedDetails& details) {
-@@ -8730,6 +8773,11 @@ void WebContentsImpl::DidNavigateMainFramePostCommit(
+@@ -8850,6 +8893,11 @@ void WebContentsImpl::DidNavigateMainFramePostCommit(
      TRACE_EVENT_END("content", tracing_track_->track());
      EmitTracingSlice(base::UTF16ToUTF8(GetTitle()));
    }
@@ -674,10 +674,10 @@ index 861b89ba9b..edebbb20f0 100644
  
  void WebContentsImpl::DidNavigateAnyFramePostCommit(
 diff --git a/content/browser/web_contents/web_contents_impl.h b/content/browser/web_contents/web_contents_impl.h
-index 31c5a06b22..dad9858619 100644
+index 97b014b..b1340b3 100644
 --- a/content/browser/web_contents/web_contents_impl.h
 +++ b/content/browser/web_contents/web_contents_impl.h
-@@ -1110,6 +1110,9 @@ class CONTENT_EXPORT WebContentsImpl
+@@ -1112,6 +1112,9 @@ class CONTENT_EXPORT WebContentsImpl
                                       bool navigation_is_within_page) override;
    void DidNavigateAnyFramePreCommit(NavigationHandle* navigation_handle,
                                      bool navigation_is_within_page) override;

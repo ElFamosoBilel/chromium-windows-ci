@@ -1,5 +1,5 @@
 diff --git a/third_party/blink/renderer/modules/webgpu/gpu.cc b/third_party/blink/renderer/modules/webgpu/gpu.cc
-index 74daeb175a..9f12db9547 100644
+index 15ce045..6521007 100644
 --- a/third_party/blink/renderer/modules/webgpu/gpu.cc
 +++ b/third_party/blink/renderer/modules/webgpu/gpu.cc
 @@ -10,6 +10,7 @@
@@ -10,7 +10,7 @@ index 74daeb175a..9f12db9547 100644
  #include "gpu/command_buffer/client/webgpu_interface.h"
  #include "gpu/config/gpu_finch_features.h"
  #include "mojo/public/cpp/bindings/remote.h"
-@@ -392,6 +393,14 @@ ScriptPromise<IDLNullable<GPUAdapter>> GPU::requestAdapter(
+@@ -397,6 +398,14 @@ ScriptPromise<IDLNullable<GPUAdapter>> GPU::requestAdapter(
        MakeGarbageCollected<ScriptPromiseResolver<IDLNullable<GPUAdapter>>>(
            script_state);
    auto promise = resolver->Promise();
@@ -22,11 +22,11 @@ index 74daeb175a..9f12db9547 100644
 +    resolver->Resolve(nullptr);
 +    return promise;
 +  }
-   RequestAdapterImpl(script_state, options, resolver);
-   return promise;
- }
+ 
+   ExecutionContext* execution_context = GetExecutionContext();
+   if (!execution_context) {
 diff --git a/third_party/blink/renderer/modules/webgpu/gpu_adapter.cc b/third_party/blink/renderer/modules/webgpu/gpu_adapter.cc
-index 5d35a355c7..1f43c80769 100644
+index 5d35a35..1f43c80 100644
 --- a/third_party/blink/renderer/modules/webgpu/gpu_adapter.cc
 +++ b/third_party/blink/renderer/modules/webgpu/gpu_adapter.cc
 @@ -4,6 +4,10 @@
@@ -132,7 +132,7 @@ index 5d35a355c7..1f43c80769 100644
    }
  
 diff --git a/third_party/blink/renderer/modules/webgpu/gpu_supported_limits.cc b/third_party/blink/renderer/modules/webgpu/gpu_supported_limits.cc
-index 1804a0ca28..6baf946767 100644
+index 1804a0c..6baf946 100644
 --- a/third_party/blink/renderer/modules/webgpu/gpu_supported_limits.cc
 +++ b/third_party/blink/renderer/modules/webgpu/gpu_supported_limits.cc
 @@ -4,6 +4,8 @@

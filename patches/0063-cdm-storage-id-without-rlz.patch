@@ -1,5 +1,5 @@
 diff --git a/chrome/browser/media/cdm_storage_id.cc b/chrome/browser/media/cdm_storage_id.cc
-index 922cb15fde..72d9a9dc0c 100644
+index 922cb15..72d9a9d 100644
 --- a/chrome/browser/media/cdm_storage_id.cc
 +++ b/chrome/browser/media/cdm_storage_id.cc
 @@ -23,8 +23,6 @@

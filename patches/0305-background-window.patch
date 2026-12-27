@@ -1,8 +1,8 @@
 diff --git a/chrome/browser/ui/views/frame/BUILD.gn b/chrome/browser/ui/views/frame/BUILD.gn
-index 26db058e0b..be1f119534 100644
+index b80c2a5..72497dd 100644
 --- a/chrome/browser/ui/views/frame/BUILD.gn
 +++ b/chrome/browser/ui/views/frame/BUILD.gn
-@@ -934,6 +934,7 @@ source_set("browser_view") {
+@@ -942,6 +942,7 @@ source_set("browser_view") {
      "//components/enterprise/buildflags",
      "//components/feature_engagement/public",
      "//components/feature_engagement/public:feature_constants",
@@ -11,7 +11,7 @@ index 26db058e0b..be1f119534 100644
      "//components/javascript_dialogs",
      "//components/performance_manager",
 diff --git a/chrome/browser/ui/views/frame/browser_view.cc b/chrome/browser/ui/views/frame/browser_view.cc
-index d5487e854d..57d0ef8d22 100644
+index 0ed4a9b..2daea9c 100644
 --- a/chrome/browser/ui/views/frame/browser_view.cc
 +++ b/chrome/browser/ui/views/frame/browser_view.cc
 @@ -18,6 +18,7 @@
@@ -22,7 +22,7 @@ index d5487e854d..57d0ef8d22 100644
  #include "base/containers/flat_set.h"
  #include "base/feature_list.h"
  #include "base/functional/bind.h"
-@@ -412,12 +413,15 @@
+@@ -404,6 +405,8 @@
  #endif
  
  #if BUILDFLAG(IS_WIN)
@@ -31,6 +31,7 @@ index d5487e854d..57d0ef8d22 100644
  #include "chrome/browser/taskbar/taskbar_decorator_win.h"
  #include "chrome/browser/win/jumplist.h"
  #include "chrome/browser/win/jumplist_factory.h"
+@@ -411,6 +414,7 @@
  #include "ui/gfx/color_palette.h"
  #include "ui/gfx/win/hwnd_util.h"
  #include "ui/native_theme/native_theme_win.h"
@@ -38,7 +39,7 @@ index d5487e854d..57d0ef8d22 100644
  #include "ui/views/win/scoped_fullscreen_visibility.h"
  
  // To avoid conflicts with the macro from the Windows SDK...
-@@ -431,6 +435,48 @@ using web_modal::WebContentsModalDialogHost;
+@@ -424,6 +428,48 @@ using web_modal::WebContentsModalDialogHost;
  
  namespace {
  
@@ -87,7 +88,7 @@ index d5487e854d..57d0ef8d22 100644
  // The visible height of the shadow above the tabs. Clicks in this area are
  // treated as clicks to the frame, rather than clicks to the tab.
  const int kTabShadowSize = 2;
-@@ -1674,7 +1720,9 @@ void BrowserView::Show() {
+@@ -1434,7 +1480,9 @@ void BrowserView::Show() {
  
    // If the window is already visible, just activate it.
    if (browser_widget_->IsVisible()) {
@@ -98,7 +99,7 @@ index d5487e854d..57d0ef8d22 100644
      return;
    }
  
-@@ -1690,7 +1738,14 @@ void BrowserView::Show() {
+@@ -1450,7 +1498,14 @@ void BrowserView::Show() {
  
    // Guard against destruction by platform event handlers called during Show().
    auto weak_ptr = weak_ptr_factory_.GetWeakPtr();
@@ -114,7 +115,7 @@ index d5487e854d..57d0ef8d22 100644
    if (!weak_ptr) {
      return;
    }
-@@ -1779,6 +1834,10 @@ void BrowserView::Activate() {
+@@ -1558,6 +1613,10 @@ void BrowserView::Activate() {
      return;
    }
  
@@ -125,7 +126,7 @@ index d5487e854d..57d0ef8d22 100644
    if (auto* manager = InitialWebUIManager::From(browser())) {
      if (manager->RequestDeferShow(base::BindOnce(
              &BrowserView::Activate, weak_ptr_factory_.GetWeakPtr()))) {
-@@ -4277,6 +4336,9 @@ void BrowserView::OnWidgetDestroying(views::Widget* widget) {
+@@ -4118,6 +4177,9 @@ void BrowserView::OnWidgetDestroying(views::Widget* widget) {
  
  void BrowserView::OnWidgetActivationChanged(views::Widget* widget,
                                              bool active) {
@@ -136,7 +137,7 @@ index d5487e854d..57d0ef8d22 100644
      if (active) {
        if (restore_focus_on_activation_.has_value() &&
 diff --git a/components/fury/fury_switches.cc b/components/fury/fury_switches.cc
-index 32ac0fc6d0..806ecff308 100644
+index 32ac0fc..806ecff 100644
 --- a/components/fury/fury_switches.cc
 +++ b/components/fury/fury_switches.cc
 @@ -16,6 +16,7 @@ const char kFingerprintHandle[] = "fury-fp-handle";
@@ -148,7 +149,7 @@ index 32ac0fc6d0..806ecff308 100644
  }  // namespace switches
  }  // namespace fury
 diff --git a/components/fury/fury_switches.h b/components/fury/fury_switches.h
-index 9400652a6a..7cd45de1f0 100644
+index 9400652..7cd45de 100644
 --- a/components/fury/fury_switches.h
 +++ b/components/fury/fury_switches.h
 @@ -65,6 +65,17 @@ COMPONENT_EXPORT(FURY) extern const char kLockDevTools[];

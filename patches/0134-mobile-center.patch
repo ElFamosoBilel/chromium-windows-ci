@@ -1,8 +1,8 @@
 diff --git a/chrome/browser/ui/views/frame/BUILD.gn b/chrome/browser/ui/views/frame/BUILD.gn
-index 70eb3d5ac8..26db058e0b 100644
+index c5d86ed..b80c2a5 100644
 --- a/chrome/browser/ui/views/frame/BUILD.gn
 +++ b/chrome/browser/ui/views/frame/BUILD.gn
-@@ -3182,6 +3182,7 @@ source_set("contents_container_view_impl") {
+@@ -3267,6 +3267,7 @@ source_set("contents_container_view_impl") {
      "//chrome/browser/ui/views/indigo",
      "//chrome/browser/ui/views/new_tab_footer",
      "//chrome/common:chrome_features",
@@ -11,7 +11,7 @@ index 70eb3d5ac8..26db058e0b 100644
      "//content/public/browser",
      "//ui/accessibility:ax_base",
 diff --git a/chrome/browser/ui/views/frame/contents_container_view.cc b/chrome/browser/ui/views/frame/contents_container_view.cc
-index a478082322..e9fa235bee 100644
+index f5d16db..4b36ae7 100644
 --- a/chrome/browser/ui/views/frame/contents_container_view.cc
 +++ b/chrome/browser/ui/views/frame/contents_container_view.cc
 @@ -9,6 +9,7 @@

@@ -1,8 +1,8 @@
 diff --git a/third_party/blink/renderer/platform/fonts/font_cache.cc b/third_party/blink/renderer/platform/fonts/font_cache.cc
-index 32364aef25..6c7a7b6be1 100644
+index 1fe25eb..3e2c564 100644
 --- a/third_party/blink/renderer/platform/fonts/font_cache.cc
 +++ b/third_party/blink/renderer/platform/fonts/font_cache.cc
-@@ -82,6 +82,10 @@
+@@ -83,6 +83,10 @@
  
  namespace blink {
  
@@ -13,7 +13,7 @@ index 32364aef25..6c7a7b6be1 100644
  const char kColorEmojiLocale[] = "und-Zsye";
  const char kMonoEmojiLocale[] = "und-Zsym";
  
-@@ -161,6 +165,14 @@ const FontPlatformData* FontCache::GetFontPlatformData(
+@@ -162,6 +166,14 @@ const FontPlatformData* FontCache::GetFontPlatformData(
      AlternateFontName alternate_font_name) {
    TRACE_EVENT0("fonts", "FontCache::GetFontPlatformData");
  
@@ -28,7 +28,7 @@ index 32364aef25..6c7a7b6be1 100644
  #if !BUILDFLAG(IS_MAC)
    if (creation_params.CreationType() == FontFaceCreationType::kFamily &&
        creation_params.Family() == font_family_names::kSystemUi) {
-@@ -292,6 +304,19 @@ void ResumeFilter() {
+@@ -293,6 +305,19 @@ void ResumeFilter() {
    --g_fury_filter_suspended;
  }
  
@@ -48,7 +48,7 @@ index 32364aef25..6c7a7b6be1 100644
  }  // namespace fury_internal
  
  const SimpleFontData* FontCache::GetFontData(
-@@ -327,16 +352,6 @@ const SimpleFontData* FontCache::GetFontData(
+@@ -328,16 +353,6 @@ const SimpleFontData* FontCache::GetFontData(
    //
    // So: a filter may narrow, never to zero. Same rule as the speech-voice
    // filter in 0041, for the same reason.

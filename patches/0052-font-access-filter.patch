@@ -1,5 +1,5 @@
 diff --git a/third_party/blink/renderer/modules/font_access/font_access.cc b/third_party/blink/renderer/modules/font_access/font_access.cc
-index c5984f34ce..45bb9f0da7 100644
+index c5984f3..45bb9f0 100644
 --- a/third_party/blink/renderer/modules/font_access/font_access.cc
 +++ b/third_party/blink/renderer/modules/font_access/font_access.cc
 @@ -22,6 +22,7 @@
@@ -30,10 +30,10 @@ index c5984f34ce..45bb9f0da7 100644
    }
  
 diff --git a/third_party/blink/renderer/platform/BUILD.gn b/third_party/blink/renderer/platform/BUILD.gn
-index c0ee744888..15c7993809 100644
+index 9edd0b9..735765f 100644
 --- a/third_party/blink/renderer/platform/BUILD.gn
 +++ b/third_party/blink/renderer/platform/BUILD.gn
-@@ -780,6 +780,7 @@ component("platform") {
+@@ -804,6 +804,7 @@ component("platform") {
      "fonts/font_vertical_position_type.h",
      "fonts/font_width_variant.cc",
      "fonts/font_width_variant.h",
@@ -42,10 +42,10 @@ index c0ee744888..15c7993809 100644
      "fonts/generic_font_family_settings.h",
      "fonts/glyph_metrics_map.h",
 diff --git a/third_party/blink/renderer/platform/fonts/font_cache.cc b/third_party/blink/renderer/platform/fonts/font_cache.cc
-index 6c7a7b6be1..3f2ce161ab 100644
+index 3e2c564..9278055 100644
 --- a/third_party/blink/renderer/platform/fonts/font_cache.cc
 +++ b/third_party/blink/renderer/platform/fonts/font_cache.cc
-@@ -58,6 +58,7 @@
+@@ -59,6 +59,7 @@
  #include "third_party/blink/renderer/platform/fonts/font_description.h"
  #include "third_party/blink/renderer/platform/fonts/font_fallback_map.h"
  #include "third_party/blink/renderer/platform/fonts/font_fallback_priority.h"
@@ -53,7 +53,7 @@ index 6c7a7b6be1..3f2ce161ab 100644
  #include "third_party/blink/renderer/platform/fonts/font_global_context.h"
  #include "third_party/blink/renderer/platform/fonts/font_performance.h"
  #include "third_party/blink/renderer/platform/fonts/font_platform_data_cache.h"
-@@ -309,6 +310,17 @@ bool ShouldHideFont(const AtomicString& family, AlternateFontName alternate) {
+@@ -310,6 +311,17 @@ bool ShouldHideFont(const AtomicString& family, AlternateFontName alternate) {
        g_fury_filter_suspended != 0) {
      return false;
    }
@@ -71,7 +71,7 @@ index 6c7a7b6be1..3f2ce161ab 100644
    if (const FuryFontRule* rule = FuryFonts()) {
      const std::string lower = FuryLower(family.Utf8());
      const bool listed = rule->names.count(lower) > 0;
-@@ -317,8 +329,6 @@ bool ShouldHideFont(const AtomicString& family, AlternateFontName alternate) {
+@@ -318,8 +330,6 @@ bool ShouldHideFont(const AtomicString& family, AlternateFontName alternate) {
    return false;
  }
  
@@ -82,7 +82,7 @@ index 6c7a7b6be1..3f2ce161ab 100644
      const AtomicString& family,
 diff --git a/third_party/blink/renderer/platform/fonts/fury_font_filter.h b/third_party/blink/renderer/platform/fonts/fury_font_filter.h
 new file mode 100644
-index 0000000000..9cc275eb65
+index 0000000..9cc275e
 --- /dev/null
 +++ b/third_party/blink/renderer/platform/fonts/fury_font_filter.h
 @@ -0,0 +1,24 @@
