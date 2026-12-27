@@ -1,8 +1,8 @@
 diff --git a/chrome/browser/BUILD.gn b/chrome/browser/BUILD.gn
-index 5386c5281d..2468c4a27b 100644
+index 24b6bb0..003d618 100644
 --- a/chrome/browser/BUILD.gn
 +++ b/chrome/browser/BUILD.gn
-@@ -2701,6 +2701,7 @@ source_set("browser") {
+@@ -2728,6 +2728,7 @@ source_set("browser") {
      "//components/enterprise/net/content",
      "//components/facilitated_payments/core/features",
      "//components/feature_engagement",
@@ -11,10 +11,10 @@ index 5386c5281d..2468c4a27b 100644
      "//components/history_clusters/core",
      "//components/input",
 diff --git a/chrome/browser/DEPS b/chrome/browser/DEPS
-index aa0afc501e..e0337af6a9 100644
+index e6d4faa..6128679 100644
 --- a/chrome/browser/DEPS
 +++ b/chrome/browser/DEPS
-@@ -250,6 +250,7 @@ include_rules = [
+@@ -252,6 +252,7 @@ include_rules = [
    "+components/optimization_guide/optimization_guide_internals",
    "+components/origin_gating",
    "+components/origin_trials",
@@ -23,10 +23,10 @@ index aa0afc501e..e0337af6a9 100644
    "+components/ownership",
    "+components/page_image_service",
 diff --git a/chrome/browser/renderer_preferences_util.cc b/chrome/browser/renderer_preferences_util.cc
-index 8a64a3bcb6..cad23bd019 100644
+index a26b270..cf76e27 100644
 --- a/chrome/browser/renderer_preferences_util.cc
 +++ b/chrome/browser/renderer_preferences_util.cc
-@@ -16,6 +16,7 @@
+@@ -15,6 +15,7 @@
  #include "build/build_config.h"
  #include "chrome/browser/browser_process.h"
  #include "chrome/browser/net/convert_explicitly_allowed_network_ports_pref.h"
@@ -34,7 +34,7 @@ index 8a64a3bcb6..cad23bd019 100644
  #if BUILDFLAG(IS_CHROMEOS)
  #include "chrome/browser/ash/login/demo_mode/demo_session.h"
  #endif
-@@ -205,6 +206,73 @@ void UpdateFromSystemSettings(blink::RendererPreferences* prefs,
+@@ -203,6 +204,73 @@ void UpdateFromSystemSettings(blink::RendererPreferences* prefs,
                   &prefs->webrtc_udp_min_port, &prefs->webrtc_udp_max_port);
    prefs->webrtc_local_ips_allowed_urls = GetLocalIpsAllowedUrls(
        pref_service->GetList(prefs::kWebRtcLocalIpsAllowedUrls));

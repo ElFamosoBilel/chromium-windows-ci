@@ -1,28 +1,28 @@
 diff --git a/chrome/browser/extensions/BUILD.gn b/chrome/browser/extensions/BUILD.gn
-index 34efa8f7db..0e0025b9cd 100644
+index 2783b61..d84d66a 100644
 --- a/chrome/browser/extensions/BUILD.gn
 +++ b/chrome/browser/extensions/BUILD.gn
 @@ -1834,6 +1834,7 @@ source_set("chrome_extensions_browser_client") {
-     "//chrome/browser/usb",
-     "//components/content_settings/core/browser",
-     "//components/embedder_support:user_agent",
+     "//chrome/browser/download",
+     "//chrome/browser/enterprise/connectors/reporting",
+     "//chrome/browser/enterprise/isolated_mode",
 +    "//components/fury",
-     "//components/privacy_sandbox:privacy_sandbox_prefs",
-     "//components/proxy_config",
-     "//components/safe_browsing/content/browser",
+     "//chrome/browser/extensions",
+     "//chrome/browser/extensions/api/runtime",
+     "//chrome/browser/external_protocol",
 diff --git a/chrome/browser/extensions/chrome_extensions_browser_client.cc b/chrome/browser/extensions/chrome_extensions_browser_client.cc
-index 887123792e..ab2ae9b1e8 100644
+index 74f77e4..8c6e278 100644
 --- a/chrome/browser/extensions/chrome_extensions_browser_client.cc
 +++ b/chrome/browser/extensions/chrome_extensions_browser_client.cc
 @@ -108,6 +108,7 @@
+ #include "components/autofill/core/common/autofill_prefs.h"
  #include "components/content_settings/core/browser/host_content_settings_map.h"
  #include "components/content_settings/core/common/pref_names.h"
- #include "components/embedder_support/user_agent_utils.h"
 +#include "components/fury/fury_config.h"
+ #include "components/embedder_support/user_agent_utils.h"
+ #include "components/enterprise/buildflags/buildflags.h"
  #include "components/prefs/pref_service.h"
- #include "components/privacy_sandbox/privacy_sandbox_prefs.h"
- #include "components/proxy_config/proxy_config_pref_names.h"
-@@ -623,6 +624,15 @@ ExtensionCache* ChromeExtensionsBrowserClient::GetExtensionCache() {
+@@ -635,6 +636,15 @@ ExtensionCache* ChromeExtensionsBrowserClient::GetExtensionCache() {
  }
  
  bool ChromeExtensionsBrowserClient::IsBackgroundUpdateAllowed() {
@@ -39,7 +39,7 @@ index 887123792e..ab2ae9b1e8 100644
        ::switches::kDisableBackgroundNetworking);
  }
 diff --git a/chrome/browser/extensions/external_component_loader.cc b/chrome/browser/extensions/external_component_loader.cc
-index a0155d543a..04646263fd 100644
+index a0155d5..0464626 100644
 --- a/chrome/browser/extensions/external_component_loader.cc
 +++ b/chrome/browser/extensions/external_component_loader.cc
 @@ -11,6 +11,7 @@
@@ -82,7 +82,7 @@ index a0155d543a..04646263fd 100644
  
  #if BUILDFLAG(IS_CHROMEOS)
 diff --git a/chrome/browser/extensions/preinstalled_extensions.cc b/chrome/browser/extensions/preinstalled_extensions.cc
-index f0c36044ef..801a992ef3 100644
+index f0c3604..801a992 100644
 --- a/chrome/browser/extensions/preinstalled_extensions.cc
 +++ b/chrome/browser/extensions/preinstalled_extensions.cc
 @@ -19,6 +19,7 @@

@@ -1,5 +1,5 @@
 diff --git a/content/browser/renderer_host/cross_process_frame_connector.cc b/content/browser/renderer_host/cross_process_frame_connector.cc
-index 74dcb3d082..4fb55a6d9e 100644
+index c44d97b..e1c77ec 100644
 --- a/content/browser/renderer_host/cross_process_frame_connector.cc
 +++ b/content/browser/renderer_host/cross_process_frame_connector.cc
 @@ -7,6 +7,7 @@
@@ -10,7 +10,7 @@ index 74dcb3d082..4fb55a6d9e 100644
  #include "components/input/cursor_manager.h"
  #include "components/input/render_widget_host_input_event_router.h"
  #include "components/viz/common/features.h"
-@@ -46,10 +47,40 @@ CrossProcessFrameConnector::CrossProcessFrameConnector(
+@@ -48,10 +49,40 @@ CrossProcessFrameConnector::CrossProcessFrameConnector(
    // GetScreenInfos() on the root RenderWidgetHost, which will be guaranteed to
    // be on the correct display. All subsequent updates to |screen_infos_|
    // ultimately come from the root, so it makes sense to do it here as well.
@@ -56,7 +56,7 @@ index 74dcb3d082..4fb55a6d9e 100644
  
  CrossProcessFrameConnector::~CrossProcessFrameConnector() {
 diff --git a/content/browser/renderer_host/cross_process_frame_connector.h b/content/browser/renderer_host/cross_process_frame_connector.h
-index 0dc16caed8..4f824a4f1d 100644
+index 11dacb6..cc370d3 100644
 --- a/content/browser/renderer_host/cross_process_frame_connector.h
 +++ b/content/browser/renderer_host/cross_process_frame_connector.h
 @@ -93,6 +93,12 @@ class CONTENT_EXPORT CrossProcessFrameConnector : public FrameConnector {
@@ -73,10 +73,10 @@ index 0dc16caed8..4f824a4f1d 100644
    // above.
    RenderWidgetHostViewChildFrame* get_view_for_testing() { return view_; }
 diff --git a/content/browser/renderer_host/render_frame_host_impl.cc b/content/browser/renderer_host/render_frame_host_impl.cc
-index 51f055433f..5989c6c609 100644
+index b2e7c0f..5b3e6df 100644
 --- a/content/browser/renderer_host/render_frame_host_impl.cc
 +++ b/content/browser/renderer_host/render_frame_host_impl.cc
-@@ -5039,9 +5039,12 @@ bool RenderFrameHostImpl::CreateRenderFrame(
+@@ -5077,9 +5077,12 @@ bool RenderFrameHostImpl::CreateRenderFrame(
    if (owned_render_widget_host_) {
      CHECK(parent_);
      CHECK(parent_frame_token);
@@ -91,10 +91,10 @@ index 51f055433f..5989c6c609 100644
      CHECK(!rwhv->IsShowing());
    }
 diff --git a/third_party/blink/renderer/core/frame/local_dom_window.cc b/third_party/blink/renderer/core/frame/local_dom_window.cc
-index 813b63f339..d566f158d5 100644
+index 8b4ee2b..249e91a 100644
 --- a/third_party/blink/renderer/core/frame/local_dom_window.cc
 +++ b/third_party/blink/renderer/core/frame/local_dom_window.cc
-@@ -1721,6 +1721,17 @@ int LocalDOMWindow::outerHeight() const {
+@@ -1715,6 +1715,17 @@ int LocalDOMWindow::outerHeight() const {
    // window that is the page's viewport plus the persona's chrome
    // (RenderWidgetHostImpl::FuryWindowScreenRect), and RootWindowRect below is
    // that window.
@@ -112,7 +112,7 @@ index 813b63f339..d566f158d5 100644
  
    if (page->GetSettings().GetReportScreenSizeInPhysicalPixelsQuirk()) {
      return static_cast<int>(
-@@ -1756,6 +1767,14 @@ int LocalDOMWindow::outerWidth() const {
+@@ -1750,6 +1761,14 @@ int LocalDOMWindow::outerWidth() const {
    ChromeClient& chrome_client = page->GetChromeClient();
  
    // Patch 0020: the chrome is the browser's to describe, as in outerHeight.
@@ -128,10 +128,10 @@ index 813b63f339..d566f158d5 100644
      return static_cast<int>(
          lroundf(chrome_client.RootWindowRect(*frame).width() *
 diff --git a/third_party/blink/renderer/core/frame/screen.cc b/third_party/blink/renderer/core/frame/screen.cc
-index efd2c678e2..a6209a78ae 100644
+index 0b0f76e..a0e0b92 100644
 --- a/third_party/blink/renderer/core/frame/screen.cc
 +++ b/third_party/blink/renderer/core/frame/screen.cc
-@@ -176,6 +176,12 @@ bool Screen::isExtended() const {
+@@ -177,6 +177,12 @@ bool Screen::isExtended() const {
    if (!DomWindow()) {
      return false;
    }
@@ -145,7 +145,7 @@ index efd2c678e2..a6209a78ae 100644
    if (!context->IsFeatureEnabled(
            network::mojom::PermissionsPolicyFeature::kWindowManagement)) {
 diff --git a/third_party/blink/renderer/core/frame/screen_metrics_emulator.cc b/third_party/blink/renderer/core/frame/screen_metrics_emulator.cc
-index 9f0a1a816b..98d8a3534b 100644
+index 9f0a1a8..98d8a35 100644
 --- a/third_party/blink/renderer/core/frame/screen_metrics_emulator.cc
 +++ b/third_party/blink/renderer/core/frame/screen_metrics_emulator.cc
 @@ -5,12 +5,31 @@
@@ -295,7 +295,7 @@ index 9f0a1a816b..98d8a3534b 100644
  
  void ScreenMetricsEmulator::UpdateVisualProperties(
 diff --git a/third_party/blink/renderer/core/frame/web_frame_widget_impl.cc b/third_party/blink/renderer/core/frame/web_frame_widget_impl.cc
-index 61e0a27104..55882ecb29 100644
+index c2567e3..196a906 100644
 --- a/third_party/blink/renderer/core/frame/web_frame_widget_impl.cc
 +++ b/third_party/blink/renderer/core/frame/web_frame_widget_impl.cc
 @@ -30,6 +30,8 @@
@@ -307,7 +307,7 @@ index 61e0a27104..55882ecb29 100644
  #include <algorithm>
  #include <memory>
  #include <optional>
-@@ -206,6 +208,88 @@ namespace blink {
+@@ -215,6 +217,88 @@ namespace blink {
  
  namespace {
  
@@ -396,7 +396,7 @@ index 61e0a27104..55882ecb29 100644
  Element* GetElementFromDOMNodeId(DOMNodeIdType target_dom_node_id) {
    if (target_dom_node_id.is_null()) {
      return nullptr;
-@@ -2047,6 +2131,21 @@ void WebFrameWidgetImpl::UpdateVisualProperties(
+@@ -2153,6 +2237,21 @@ void WebFrameWidgetImpl::UpdateVisualProperties(
    SetApplicationContext(visual_properties.application_context);
  
    if (ForMainFrame()) {
@@ -418,7 +418,7 @@ index 61e0a27104..55882ecb29 100644
      SetAutoResizeMode(
          visual_properties.auto_resize_enabled,
          visual_properties.min_size_for_auto_resize,
-@@ -2182,6 +2281,12 @@ void WebFrameWidgetImpl::UpdateVisualProperties(
+@@ -2301,6 +2400,12 @@ void WebFrameWidgetImpl::UpdateVisualProperties(
        unbounded_surface_state_->host_->UpdateBounds(bounds);
      }
    }
@@ -431,7 +431,7 @@ index 61e0a27104..55882ecb29 100644
  }
  
  void WebFrameWidgetImpl::ApplyVisualPropertiesSizing(
-@@ -2581,6 +2686,39 @@ void WebFrameWidgetImpl::DisableDeviceEmulation() {
+@@ -2700,6 +2805,39 @@ void WebFrameWidgetImpl::DisableDeviceEmulation() {
      device_emulator_->DisableAndApply();
    }
    device_emulator_ = nullptr;
@@ -471,7 +471,7 @@ index 61e0a27104..55882ecb29 100644
  }
  
  void WebFrameWidgetImpl::SetIsInertForSubFrame(bool inert) {
-@@ -3900,6 +4038,29 @@ const display::ScreenInfos& WebFrameWidgetImpl::GetOriginalScreenInfos() {
+@@ -4022,6 +4160,29 @@ const display::ScreenInfos& WebFrameWidgetImpl::GetOriginalScreenInfos() {
    return widget_base_->screen_infos();
  }
  
@@ -501,16 +501,16 @@ index 61e0a27104..55882ecb29 100644
  gfx::Rect WebFrameWidgetImpl::WindowRect() {
    return widget_base_->WindowRect();
  }
-@@ -4833,6 +4994,8 @@ void WebFrameWidgetImpl::DidNavigate() {
-   if (RuntimeEnabledFeatures::UnboundedElementEnabled()) {
+@@ -4956,6 +5117,8 @@ void WebFrameWidgetImpl::DidNavigate() {
      OnDismissed();
    }
+   ResetScrollTimingForNewDocument();
 +  // Patch 0131: a navigation to or from a browser page decides again.
 +  MaybeApplyFuryEmulation();
  }
  
  void WebFrameWidgetImpl::FlushInputForTesting(base::OnceClosure done_callback) {
-@@ -5633,13 +5796,15 @@ void WebFrameWidgetImpl::SetScreenMetricsEmulationParameters(
+@@ -5756,13 +5919,15 @@ void WebFrameWidgetImpl::SetScreenMetricsEmulationParameters(
  void WebFrameWidgetImpl::SetScreenInfoAndSize(
      const display::ScreenInfos& screen_infos,
      const gfx::Size& widget_size_in_dips,
@@ -529,10 +529,10 @@ index 61e0a27104..55882ecb29 100644
  
  float WebFrameWidgetImpl::GetCompositingScaleFactor() {
 diff --git a/third_party/blink/renderer/core/frame/web_frame_widget_impl.h b/third_party/blink/renderer/core/frame/web_frame_widget_impl.h
-index 8f1134f4c4..3fecfbd05f 100644
+index 65132fc..6a064e9 100644
 --- a/third_party/blink/renderer/core/frame/web_frame_widget_impl.h
 +++ b/third_party/blink/renderer/core/frame/web_frame_widget_impl.h
-@@ -504,6 +504,10 @@ class CORE_EXPORT WebFrameWidgetImpl
+@@ -511,6 +511,10 @@ class CORE_EXPORT WebFrameWidgetImpl
        const VisualProperties& visual_properties) override;
    bool PinchGestureActiveInMainFrame() override;
    float PageScaleInMainFrame() override;
@@ -543,7 +543,7 @@ index 8f1134f4c4..3fecfbd05f 100644
    gfx::Rect WindowRect() override;
    gfx::Rect ViewRect() override;
    void SetScreenRects(const gfx::Rect& widget_screen_rect,
-@@ -775,9 +779,14 @@ class CORE_EXPORT WebFrameWidgetImpl
+@@ -782,9 +786,14 @@ class CORE_EXPORT WebFrameWidgetImpl
        const blink::DeviceEmulationParams& params,
        const mojom::blink::DeviceEmulationCacheBehavior& cache_behavior =
            mojom::blink::DeviceEmulationCacheBehavior::kClearCache);
@@ -561,7 +561,7 @@ index 8f1134f4c4..3fecfbd05f 100644
  
    // Update the surface allocation information, compositor viewport rect and
    // screen info on the widget.
-@@ -995,6 +1004,9 @@ class CORE_EXPORT WebFrameWidgetImpl
+@@ -1002,6 +1011,9 @@ class CORE_EXPORT WebFrameWidgetImpl
        const DeviceEmulationParams& parameters,
        const mojom::blink::DeviceEmulationCacheBehavior cache_behavior) override;
    void DisableDeviceEmulation() override;
@@ -572,10 +572,10 @@ index 8f1134f4c4..3fecfbd05f 100644
    // input.
    void SetIsInertForSubFrame(bool inert) override;
 diff --git a/third_party/blink/renderer/core/page/chrome_client_impl.cc b/third_party/blink/renderer/core/page/chrome_client_impl.cc
-index 83e55b5889..10a154b879 100644
+index 5967f4a..4ece357 100644
 --- a/third_party/blink/renderer/core/page/chrome_client_impl.cc
 +++ b/third_party/blink/renderer/core/page/chrome_client_impl.cc
-@@ -648,6 +648,19 @@ float ChromeClientImpl::WindowToViewportScalar(LocalFrame* frame,
+@@ -639,6 +639,19 @@ float ChromeClientImpl::WindowToViewportScalar(LocalFrame* frame,
    }
  
    if (auto* widget = frame->GetWidgetForLocalRoot()) {

@@ -6,7 +6,7 @@ Code de sortie : 0 fini, 124 temps écoulé (à reprendre), autre : erreur.
 import json, os, re, shutil, signal, stat, subprocess, sys, time
 from pathlib import Path
 
-VERSION = "159.0.8154.113"
+VERSION = "160.0.8195.45"
 ICI = Path(__file__).resolve().parent
 RACINE = Path(r"C:\w")
 DEPOT, SRC = RACINE / "depot_tools", RACINE / "src"

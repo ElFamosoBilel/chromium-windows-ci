@@ -265,7 +265,6 @@
 # while it needed one. The helper is never an Aperitif one: with library
 # validation off, dyld refuses the @executable_path load of libaperitif and the
 # process dies. Only the CDM service asks for it (service_factory.cc).
-0065-mac-cdm-plugin-helper.patch
 
 # --- webrtc -----------------------------------------------------------------
 # The most serious hole the product had, and it was hiding behind a switch that

@@ -1,6 +1,6 @@
 diff --git a/components/fury/BUILD.gn b/components/fury/BUILD.gn
 new file mode 100644
-index 0000000000..b11a7ce829
+index 0000000..b11a7ce
 --- /dev/null
 +++ b/components/fury/BUILD.gn
 @@ -0,0 +1,26 @@
@@ -32,7 +32,7 @@ index 0000000000..b11a7ce829
 +}
 diff --git a/components/fury/fury_config.cc b/components/fury/fury_config.cc
 new file mode 100644
-index 0000000000..72e603d1c6
+index 0000000..72e603d
 --- /dev/null
 +++ b/components/fury/fury_config.cc
 @@ -0,0 +1,247 @@
@@ -285,7 +285,7 @@ index 0000000000..72e603d1c6
 +}  // namespace fury
 diff --git a/components/fury/fury_config.h b/components/fury/fury_config.h
 new file mode 100644
-index 0000000000..90accae0fd
+index 0000000..90accae
 --- /dev/null
 +++ b/components/fury/fury_config.h
 @@ -0,0 +1,109 @@
@@ -400,7 +400,7 @@ index 0000000000..90accae0fd
 +#endif  // COMPONENTS_FURY_FURY_CONFIG_H_
 diff --git a/components/fury/fury_noise.cc b/components/fury/fury_noise.cc
 new file mode 100644
-index 0000000000..c6a5c886d8
+index 0000000..c6a5c88
 --- /dev/null
 +++ b/components/fury/fury_noise.cc
 @@ -0,0 +1,151 @@
@@ -557,7 +557,7 @@ index 0000000000..c6a5c886d8
 +}  // namespace fury
 diff --git a/components/fury/fury_noise.h b/components/fury/fury_noise.h
 new file mode 100644
-index 0000000000..cbefdc859a
+index 0000000..cbefdc8
 --- /dev/null
 +++ b/components/fury/fury_noise.h
 @@ -0,0 +1,105 @@
@@ -668,7 +668,7 @@ index 0000000000..cbefdc859a
 +#endif  // COMPONENTS_FURY_FURY_NOISE_H_
 diff --git a/components/fury/fury_switches.cc b/components/fury/fury_switches.cc
 new file mode 100644
-index 0000000000..689f3b74d8
+index 0000000..689f3b7
 --- /dev/null
 +++ b/components/fury/fury_switches.cc
 @@ -0,0 +1,15 @@
@@ -689,7 +689,7 @@ index 0000000000..689f3b74d8
 +}  // namespace fury
 diff --git a/components/fury/fury_switches.h b/components/fury/fury_switches.h
 new file mode 100644
-index 0000000000..1ce61872a2
+index 0000000..1ce6187
 --- /dev/null
 +++ b/components/fury/fury_switches.h
 @@ -0,0 +1,44 @@
@@ -738,7 +738,7 @@ index 0000000000..1ce61872a2
 +
 +#endif  // COMPONENTS_FURY_FURY_SWITCHES_H_
 diff --git a/content/app/BUILD.gn b/content/app/BUILD.gn
-index 822b769d8c..3f23984496 100644
+index 822b769..3f23984 100644
 --- a/content/app/BUILD.gn
 +++ b/content/app/BUILD.gn
 @@ -68,6 +68,7 @@ source_set("content_main_runner_app") {
@@ -750,10 +750,10 @@ index 822b769d8c..3f23984496 100644
             "//content/browser",
             "//content/gpu:gpu_sources",
 diff --git a/content/app/content_main_runner_impl.cc b/content/app/content_main_runner_impl.cc
-index 4b2211e518..fa84b75605 100644
+index 65892b1..a33be2b 100644
 --- a/content/app/content_main_runner_impl.cc
 +++ b/content/app/content_main_runner_impl.cc
-@@ -61,6 +61,8 @@
+@@ -62,6 +62,8 @@
  #include "build/build_config.h"
  #include "components/discardable_memory/service/discardable_shared_memory_manager.h"
  #include "components/download/public/common/download_task_runner.h"
@@ -762,19 +762,19 @@ index 4b2211e518..fa84b75605 100644
  #include "components/power_monitor/make_power_monitor_device_source.h"
  #include "components/tracing/common/tracing_switches.h"
  #include "components/variations/net/variations_command_line.h"
-@@ -138,6 +140,9 @@
- #include <malloc.h>
+@@ -139,6 +141,9 @@
+ 
  #include <cstring>
  
 +// Uint32ToHandle, for the fingerprint config the agent inherits to us. See the
 +// kFingerprintFileHandle branch in Initialize().
 +#include "base/win/windows_handle_util.h"
+ #include "base/message_loop/message_pump_win.h"
  #include "ui/base/l10n/l10n_util_win.h"
  #include "ui/display/win/dpi.h"
- #elif BUILDFLAG(IS_MAC)
-@@ -930,6 +935,12 @@ int ContentMainRunnerImpl::Initialize(ContentMainParams params) {
-   g_fds->Set(kPseudonymizationSaltDescriptor,
-              kPseudonymizationSaltDescriptor +
+@@ -929,6 +934,12 @@ int ContentMainRunnerImpl::Initialize(ContentMainParams params) {
+   g_fds->Set(kRendererProcessSecurityStateDescriptor,
+              kRendererProcessSecurityStateDescriptor +
                   base::GlobalDescriptors::kBaseDescriptor);
 +  // Only consulted on POSIX platforms that are not Apple; macOS recovers the
 +  // region through Mach port rendezvous instead. Registered unconditionally so
@@ -785,7 +785,7 @@ index 4b2211e518..fa84b75605 100644
  #endif  // !BUILDFLAG(IS_ANDROID)
  
  #if BUILDFLAG(IS_LINUX) || BUILDFLAG(IS_CHROMEOS) || BUILDFLAG(IS_OPENBSD)
-@@ -940,6 +951,69 @@ int ContentMainRunnerImpl::Initialize(ContentMainParams params) {
+@@ -939,6 +950,69 @@ int ContentMainRunnerImpl::Initialize(ContentMainParams params) {
  
  #endif  // !BUILDFLAG(IS_WIN)
  
@@ -856,10 +856,10 @@ index 4b2211e518..fa84b75605 100644
    TRACE_EVENT0("startup,benchmark,rail", "ContentMainRunnerImpl::Initialize");
  
 diff --git a/content/browser/BUILD.gn b/content/browser/BUILD.gn
-index 0666c02290..1031d3c3df 100644
+index ff9bdd1..3b5d874 100644
 --- a/content/browser/BUILD.gn
 +++ b/content/browser/BUILD.gn
-@@ -205,6 +205,7 @@ source_set("browser") {
+@@ -203,6 +203,7 @@ source_set("browser") {
      "//components/url_formatter",
      "//components/url_matcher",
      "//components/url_pattern",
@@ -868,7 +868,7 @@ index 0666c02290..1031d3c3df 100644
      "//components/variations/net",
      "//components/version_info",
 diff --git a/content/browser/child_process_launcher_helper.cc b/content/browser/child_process_launcher_helper.cc
-index 84d009dc7c..2aadcde20d 100644
+index ba62d88..82fc0e0 100644
 --- a/content/browser/child_process_launcher_helper.cc
 +++ b/content/browser/child_process_launcher_helper.cc
 @@ -22,6 +22,8 @@
@@ -913,7 +913,7 @@ index 84d009dc7c..2aadcde20d 100644
  void PassStartupTracingConfigSharedMemoryHandle(
      const base::ReadOnlySharedMemoryRegion* read_only_memory_region,
      base::CommandLine& command_line,
-@@ -333,6 +361,8 @@ void ChildProcessLauncherHelper::LaunchOnLauncherThread() {
+@@ -353,6 +381,8 @@ void ChildProcessLauncherHelper::LaunchOnLauncherThread() {
        *command_line(), options_ptr, files_to_register.get());
    PassFieldTrialSharedMemoryHandle(*command_line(), options_ptr,
                                     files_to_register.get());
@@ -923,12 +923,12 @@ index 84d009dc7c..2aadcde20d 100644
        tracing_config_memory_region_ ? &tracing_config_memory_region_->data
                                      : nullptr,
 diff --git a/content/public/common/content_descriptors.h b/content/public/common/content_descriptors.h
-index 9542306fd8..cdb4cded31 100644
+index c4b7d29..535fbd6 100644
 --- a/content/public/common/content_descriptors.h
 +++ b/content/public/common/content_descriptors.h
-@@ -25,6 +25,13 @@ enum {
-   kTraceOutputSharedMemoryDescriptor,
+@@ -26,6 +26,13 @@ enum {
    kPseudonymizationSaltDescriptor,
+   kRendererProcessSecurityStateDescriptor,
  
 +  // Read-only shared memory holding the Fury fingerprint config. Every child
 +  // process needs it: a value spoofed in the browser but not in a renderer, or
@@ -941,7 +941,7 @@ index 9542306fd8..cdb4cded31 100644
    kContentDynamicDescriptorStart = 100,
    kContentDynamicDescriptorMax = 199,
 diff --git a/third_party/blink/renderer/core/BUILD.gn b/third_party/blink/renderer/core/BUILD.gn
-index bf9c2c4b64..c2b4a4b0df 100644
+index 675d962..3539ae3 100644
 --- a/third_party/blink/renderer/core/BUILD.gn
 +++ b/third_party/blink/renderer/core/BUILD.gn
 @@ -411,6 +411,7 @@ component("core") {
@@ -953,10 +953,10 @@ index bf9c2c4b64..c2b4a4b0df 100644
      "//components/performance_manager/public/mojom:mojom_blink",
      "//components/shared_highlighting/core/common",
 diff --git a/third_party/blink/renderer/core/DEPS b/third_party/blink/renderer/core/DEPS
-index db7a924b95..25a9d335ab 100644
+index 2ce9679..7a988ba 100644
 --- a/third_party/blink/renderer/core/DEPS
 +++ b/third_party/blink/renderer/core/DEPS
-@@ -69,6 +69,8 @@ include_rules = [
+@@ -73,6 +73,8 @@ include_rules = [
      "+cc/trees/target_property.h",
      "+cc/trees/ukm_manager.h",
      "+components/subresource_filter/core/common/scoped_rule.h",
@@ -966,7 +966,7 @@ index db7a924b95..25a9d335ab 100644
      "+components/performance_manager/public/mojom/web_memory.mojom-blink.h",
      "+components/viz/common/frame_timing_details.h",
 diff --git a/third_party/blink/renderer/modules/BUILD.gn b/third_party/blink/renderer/modules/BUILD.gn
-index 4272d8bd0f..25aadcf7be 100644
+index bb5cb0a..4b967f7 100644
 --- a/third_party/blink/renderer/modules/BUILD.gn
 +++ b/third_party/blink/renderer/modules/BUILD.gn
 @@ -204,6 +204,7 @@ component("modules") {
@@ -978,7 +978,7 @@ index 4272d8bd0f..25aadcf7be 100644
      "//build:android_buildflags",
      "//cc",
 diff --git a/third_party/blink/renderer/modules/DEPS b/third_party/blink/renderer/modules/DEPS
-index 875071014b..fe8a93bcf3 100644
+index 8750710..fe8a93b 100644
 --- a/third_party/blink/renderer/modules/DEPS
 +++ b/third_party/blink/renderer/modules/DEPS
 @@ -1,4 +1,6 @@
@@ -989,10 +989,10 @@ index 875071014b..fe8a93bcf3 100644
      "+base/memory/scoped_refptr.h",
      "+base/memory/values_equivalent.h",
 diff --git a/third_party/blink/renderer/platform/BUILD.gn b/third_party/blink/renderer/platform/BUILD.gn
-index cab74e32a4..c0ee744888 100644
+index f8bd1d8..9edd0b9 100644
 --- a/third_party/blink/renderer/platform/BUILD.gn
 +++ b/third_party/blink/renderer/platform/BUILD.gn
-@@ -153,6 +153,7 @@ executable("character_data_generator") {
+@@ -155,6 +155,7 @@ executable("character_data_generator") {
    ]
    configs += [ "//third_party/blink/renderer:config" ]
    deps = [
@@ -1001,7 +1001,7 @@ index cab74e32a4..c0ee744888 100644
      "//base",
      "//build/win:default_exe_manifest",
 diff --git a/third_party/blink/renderer/platform/DEPS b/third_party/blink/renderer/platform/DEPS
-index 29273db7c6..45b8885058 100644
+index ce0c770..b354a17 100644
 --- a/third_party/blink/renderer/platform/DEPS
 +++ b/third_party/blink/renderer/platform/DEPS
 @@ -1,4 +1,5 @@

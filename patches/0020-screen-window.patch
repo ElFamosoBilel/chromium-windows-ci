@@ -1,8 +1,8 @@
 diff --git a/content/browser/renderer_host/render_frame_host_impl.cc b/content/browser/renderer_host/render_frame_host_impl.cc
-index e1e301c646..51f055433f 100644
+index d3b89b6..b2e7c0f 100644
 --- a/content/browser/renderer_host/render_frame_host_impl.cc
 +++ b/content/browser/renderer_host/render_frame_host_impl.cc
-@@ -11230,9 +11230,10 @@ void RenderFrameHostImpl::CreateNewWindow(
+@@ -11268,9 +11268,10 @@ void RenderFrameHostImpl::CreateNewWindow(
                                  ->GetLocalRenderWidgetHost()) {
          if (auto* shown_rwhv = shown_rwh->GetView()) {
            reply->widget_screen_rect.emplace(shown_rwhv->GetViewBounds());
@@ -16,10 +16,10 @@ index e1e301c646..51f055433f 100644
                static_cast<RenderWidgetHostImpl*>(shown_rwh)
                    ->GetVisualProperties();
 diff --git a/content/browser/renderer_host/render_widget_host_impl.cc b/content/browser/renderer_host/render_widget_host_impl.cc
-index 6f98b9114e..4314af274b 100644
+index dffc929..6f06be1 100644
 --- a/content/browser/renderer_host/render_widget_host_impl.cc
 +++ b/content/browser/renderer_host/render_widget_host_impl.cc
-@@ -45,6 +45,7 @@
+@@ -51,6 +51,7 @@
  #include "cc/input/browser_controls_offset_tag_modifications.h"
  #include "cc/trees/browser_controls_params.h"
  #include "cc/trees/render_frame_metadata.h"
@@ -27,7 +27,7 @@ index 6f98b9114e..4314af274b 100644
  #include "components/input/dispatch_to_renderer_callback.h"
  #include "components/input/features.h"
  #include "components/input/input_constants.h"
-@@ -705,12 +706,12 @@ void RenderWidgetHostImpl::SendScreenRects() {
+@@ -731,12 +732,12 @@ void RenderWidgetHostImpl::SendScreenRects() {
    }
  
    if (last_view_screen_rect_ == view_->GetViewBoundsWithoutTransform() &&
@@ -42,7 +42,7 @@ index 6f98b9114e..4314af274b 100644
    blink_widget_->UpdateScreenRects(
        last_view_screen_rect_, last_window_screen_rect_,
        base::BindOnce(&RenderWidgetHostImpl::OnUpdateScreenRectsAck,
-@@ -718,6 +719,52 @@ void RenderWidgetHostImpl::SendScreenRects() {
+@@ -744,6 +745,52 @@ void RenderWidgetHostImpl::SendScreenRects() {
    waiting_for_screen_rects_ack_ = true;
  }
  
@@ -95,7 +95,7 @@ index 6f98b9114e..4314af274b 100644
  void RenderWidgetHostImpl::SetFrameDepth(unsigned int depth) {
    if (frame_depth_ == depth) {
      return;
-@@ -3107,7 +3154,7 @@ void RenderWidgetHostImpl::OnUpdateScreenRectsAck() {
+@@ -3153,7 +3200,7 @@ void RenderWidgetHostImpl::OnUpdateScreenRectsAck() {
    view_->SendInitialPropertiesIfNeeded();
  
    if (view_->GetViewBoundsWithoutTransform() == last_view_screen_rect_ &&
@@ -105,10 +105,10 @@ index 6f98b9114e..4314af274b 100644
    }
  
 diff --git a/content/browser/renderer_host/render_widget_host_impl.h b/content/browser/renderer_host/render_widget_host_impl.h
-index 32e6932648..20973aa920 100644
+index 653c18e..7ef10d6 100644
 --- a/content/browser/renderer_host/render_widget_host_impl.h
 +++ b/content/browser/renderer_host/render_widget_host_impl.h
-@@ -745,6 +745,10 @@ class CONTENT_EXPORT RenderWidgetHostImpl
+@@ -747,6 +747,10 @@ class CONTENT_EXPORT RenderWidgetHostImpl
    // Update the renderer's cache of the screen rect of the view and window.
    void SendScreenRects();
  
@@ -120,7 +120,7 @@ index 32e6932648..20973aa920 100644
    // other way around.
    bool auto_resize_enabled() { return auto_resize_enabled_; }
 diff --git a/third_party/blink/renderer/core/css/media_values.cc b/third_party/blink/renderer/core/css/media_values.cc
-index 8d4c98859d..408f052dc7 100644
+index 8d4c988..408f052 100644
 --- a/third_party/blink/renderer/core/css/media_values.cc
 +++ b/third_party/blink/renderer/core/css/media_values.cc
 @@ -4,6 +4,8 @@
@@ -201,7 +201,7 @@ index 8d4c98859d..408f052dc7 100644
        frame->GetPage()->GetChromeClient().GetScreenInfo(*frame);
    if (screen_info.is_monochrome) {
 diff --git a/third_party/blink/renderer/core/frame/local_dom_window.cc b/third_party/blink/renderer/core/frame/local_dom_window.cc
-index 02f36e5304..813b63f339 100644
+index ae1e6f8..8b4ee2b 100644
 --- a/third_party/blink/renderer/core/frame/local_dom_window.cc
 +++ b/third_party/blink/renderer/core/frame/local_dom_window.cc
 @@ -26,6 +26,8 @@
@@ -213,7 +213,7 @@ index 02f36e5304..813b63f339 100644
  #include <memory>
  #include <optional>
  #include <utility>
-@@ -1710,6 +1712,16 @@ int LocalDOMWindow::outerHeight() const {
+@@ -1704,6 +1706,16 @@ int LocalDOMWindow::outerHeight() const {
    }
  
    ChromeClient& chrome_client = page->GetChromeClient();
@@ -230,7 +230,7 @@ index 02f36e5304..813b63f339 100644
    if (page->GetSettings().GetReportScreenSizeInPhysicalPixelsQuirk()) {
      return static_cast<int>(
          lroundf(chrome_client.RootWindowRect(*frame).height() *
-@@ -1742,6 +1754,8 @@ int LocalDOMWindow::outerWidth() const {
+@@ -1736,6 +1748,8 @@ int LocalDOMWindow::outerWidth() const {
    }
  
    ChromeClient& chrome_client = page->GetChromeClient();
@@ -239,7 +239,7 @@ index 02f36e5304..813b63f339 100644
    if (page->GetSettings().GetReportScreenSizeInPhysicalPixelsQuirk()) {
      return static_cast<int>(
          lroundf(chrome_client.RootWindowRect(*frame).width() *
-@@ -1963,6 +1977,15 @@ double LocalDOMWindow::devicePixelRatio() const {
+@@ -1957,6 +1971,15 @@ double LocalDOMWindow::devicePixelRatio() const {
      return 0.0;
    }
  
@@ -256,7 +256,7 @@ index 02f36e5304..813b63f339 100644
  }
  
 diff --git a/third_party/blink/renderer/core/frame/screen.cc b/third_party/blink/renderer/core/frame/screen.cc
-index ed5028943e..efd2c678e2 100644
+index 8bc2c67..0b0f76e 100644
 --- a/third_party/blink/renderer/core/frame/screen.cc
 +++ b/third_party/blink/renderer/core/frame/screen.cc
 @@ -28,6 +28,8 @@
@@ -265,10 +265,10 @@ index ed5028943e..efd2c678e2 100644
  
 +#include "components/fury/fury_config.h"
 +
+ #include "base/no_destructor.h"
  #include "base/numerics/safe_conversions.h"
  #include "services/network/public/mojom/permissions_policy/permissions_policy_feature.mojom-blink.h"
- #include "third_party/blink/renderer/core/dom/document.h"
-@@ -106,6 +108,20 @@ unsigned Screen::colorDepth() const {
+@@ -107,6 +109,20 @@ unsigned Screen::colorDepth() const {
    // https://drafts.csswg.org/cssom-view/#dom-screen-colordepth
    unsigned unknown_color_depth = 24u;
  
@@ -289,7 +289,7 @@ index ed5028943e..efd2c678e2 100644
    if (!DomWindow()) {
      return unknown_color_depth;
    }
-@@ -175,6 +191,59 @@ gfx::Rect Screen::GetRect(bool available) const {
+@@ -176,6 +192,59 @@ gfx::Rect Screen::GetRect(bool available) const {
    LocalFrame* frame = DomWindow()->GetFrame();
    const display::ScreenInfo& screen_info = GetScreenInfo();
    gfx::Rect rect = available ? screen_info.available_rect : screen_info.rect;
@@ -350,7 +350,7 @@ index ed5028943e..efd2c678e2 100644
      return gfx::ScaleToRoundedRect(rect, screen_info.device_scale_factor);
    if (frame->GetDocument() && frame->GetDocument()->TextScaleMetaTagPresent()) {
 diff --git a/third_party/blink/renderer/modules/csspaint/paint_worklet_global_scope.cc b/third_party/blink/renderer/modules/csspaint/paint_worklet_global_scope.cc
-index c885f53917..41872d60fd 100644
+index c885f53..41872d6 100644
 --- a/third_party/blink/renderer/modules/csspaint/paint_worklet_global_scope.cc
 +++ b/third_party/blink/renderer/modules/csspaint/paint_worklet_global_scope.cc
 @@ -4,6 +4,8 @@

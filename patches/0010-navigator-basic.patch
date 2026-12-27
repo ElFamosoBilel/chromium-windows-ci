@@ -1,8 +1,8 @@
 diff --git a/net/BUILD.gn b/net/BUILD.gn
-index 67db0dea15..665bfc6b54 100644
+index c31b734..27499c5 100644
 --- a/net/BUILD.gn
 +++ b/net/BUILD.gn
-@@ -1275,6 +1275,7 @@ component("net") {
+@@ -1334,6 +1334,7 @@ component("net") {
      ":cronet_buildflags",
      ":http_chunked_decoder_rust",
      ":net_deps",
@@ -11,7 +11,7 @@ index 67db0dea15..665bfc6b54 100644
      "//components/unexportable_keys",
      "//net/http:transport_security_state_generated_files",
 diff --git a/net/DEPS b/net/DEPS
-index 5385d55418..d8f68b8d1c 100644
+index 6bf7ba4..993f476 100644
 --- a/net/DEPS
 +++ b/net/DEPS
 @@ -1,4 +1,5 @@
@@ -21,7 +21,7 @@ index 5385d55418..d8f68b8d1c 100644
    "+components/unexportable_keys",
    "+crypto",
 diff --git a/net/http/http_util.cc b/net/http/http_util.cc
-index 1463d134da..152f17e22a 100644
+index 1463d13..152f17e 100644
 --- a/net/http/http_util.cc
 +++ b/net/http/http_util.cc
 @@ -7,6 +7,9 @@
@@ -72,7 +72,7 @@ index 1463d134da..152f17e22a 100644
    while (t.GetNext()) {
      std::string_view language = t.token_piece();
 diff --git a/third_party/blink/renderer/core/events/navigator_events.cc b/third_party/blink/renderer/core/events/navigator_events.cc
-index a57561775c..2145d764fc 100644
+index a575617..2145d76 100644
 --- a/third_party/blink/renderer/core/events/navigator_events.cc
 +++ b/third_party/blink/renderer/core/events/navigator_events.cc
 @@ -30,6 +30,8 @@
@@ -106,7 +106,7 @@ index a57561775c..2145d764fc 100644
    return window ? window->GetFrame()->GetSettings()->GetMaxTouchPoints() : 0;
  }
 diff --git a/third_party/blink/renderer/core/execution_context/navigator_base.cc b/third_party/blink/renderer/core/execution_context/navigator_base.cc
-index 83f427c5ec..1f5392291b 100644
+index 83f427c..1f53922 100644
 --- a/third_party/blink/renderer/core/execution_context/navigator_base.cc
 +++ b/third_party/blink/renderer/core/execution_context/navigator_base.cc
 @@ -4,6 +4,9 @@
@@ -140,7 +140,7 @@ index 83f427c5ec..1f5392291b 100644
    // We need to check the ReduceUserAgentMinorVersion feature flag for
    // Android WebView, which does not currently ship a reduced User-Agent.
 diff --git a/third_party/blink/renderer/core/frame/navigator_device_memory.cc b/third_party/blink/renderer/core/frame/navigator_device_memory.cc
-index 05fa33e456..e9c8a350bd 100644
+index 05fa33e..e9c8a35 100644
 --- a/third_party/blink/renderer/core/frame/navigator_device_memory.cc
 +++ b/third_party/blink/renderer/core/frame/navigator_device_memory.cc
 @@ -4,6 +4,8 @@
@@ -171,7 +171,7 @@ index 05fa33e456..e9c8a350bd 100644
  }
  
 diff --git a/third_party/blink/renderer/core/frame/navigator_language.cc b/third_party/blink/renderer/core/frame/navigator_language.cc
-index a333624eae..dd735002d3 100644
+index a333624..dd73500 100644
 --- a/third_party/blink/renderer/core/frame/navigator_language.cc
 +++ b/third_party/blink/renderer/core/frame/navigator_language.cc
 @@ -4,6 +4,8 @@

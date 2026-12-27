@@ -1,5 +1,5 @@
 diff --git a/components/safe_browsing/core/common/safe_browsing_prefs.cc b/components/safe_browsing/core/common/safe_browsing_prefs.cc
-index 71ef1f8222..28abe4cabd 100644
+index 71ef1f8..28abe4c 100644
 --- a/components/safe_browsing/core/common/safe_browsing_prefs.cc
 +++ b/components/safe_browsing/core/common/safe_browsing_prefs.cc
 @@ -361,8 +361,35 @@ void RegisterProfilePrefs(PrefRegistrySimple* registry) {

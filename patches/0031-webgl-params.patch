@@ -1,5 +1,5 @@
 diff --git a/third_party/blink/renderer/modules/webgl/webgl_rendering_context_base.cc b/third_party/blink/renderer/modules/webgl/webgl_rendering_context_base.cc
-index 44aa417551..9e7c670eb4 100644
+index 77543ff..eb43b84 100644
 --- a/third_party/blink/renderer/modules/webgl/webgl_rendering_context_base.cc
 +++ b/third_party/blink/renderer/modules/webgl/webgl_rendering_context_base.cc
 @@ -25,8 +25,17 @@
@@ -20,7 +20,7 @@ index 44aa417551..9e7c670eb4 100644
  #include <memory>
  #include <utility>
  
-@@ -4035,6 +4044,29 @@ bool WebGLRenderingContextBase::TimerQueryExtensionsEnabled() {
+@@ -4017,6 +4026,29 @@ bool WebGLRenderingContextBase::TimerQueryExtensionsEnabled() {
                .IsWorkaroundEnabled(gpu::ENABLE_WEBGL_TIMER_QUERY_EXTENSIONS));
  }
  
@@ -50,7 +50,7 @@ index 44aa417551..9e7c670eb4 100644
  ScriptObject WebGLRenderingContextBase::getExtension(ScriptState* script_state,
                                                       const String& name) {
    ExecutionContext* context = ExecutionContext::From(script_state);
-@@ -4043,6 +4075,24 @@ ScriptObject WebGLRenderingContextBase::getExtension(ScriptState* script_state,
+@@ -4025,6 +4057,24 @@ ScriptObject WebGLRenderingContextBase::getExtension(ScriptState* script_state,
      UseCounter::Count(context, WebFeature::kWebGLDebugRendererInfo);
    }
  
@@ -75,7 +75,7 @@ index 44aa417551..9e7c670eb4 100644
    WebGLExtension* extension = EnableExtensionIfSupported(name, context);
    return ScriptObject(
        script_state->GetIsolate(),
-@@ -4145,10 +4195,161 @@ void WebGLRenderingContextBase::RecordANGLEImplementation() {
+@@ -4127,10 +4177,161 @@ void WebGLRenderingContextBase::RecordANGLEImplementation() {
                                  context_type_ == Platform::kWebGL2ContextType));
  }
  
@@ -237,7 +237,7 @@ index 44aa417551..9e7c670eb4 100644
    const int kIntZero = 0;
    switch (pname) {
      case GL_ACTIVE_TEXTURE:
-@@ -4668,6 +4869,55 @@ WebGLShaderPrecisionFormat* WebGLRenderingContextBase::getShaderPrecisionFormat(
+@@ -4650,6 +4851,55 @@ WebGLShaderPrecisionFormat* WebGLRenderingContextBase::getShaderPrecisionFormat(
    GLint precision = 0;
    ContextGL()->GetShaderPrecisionFormat(shader_type, precision_type, range,
                                          &precision);
@@ -293,7 +293,7 @@ index 44aa417551..9e7c670eb4 100644
    return MakeGarbageCollected<WebGLShaderPrecisionFormat>(range[0], range[1],
                                                            precision);
  }
-@@ -4692,6 +4942,29 @@ WebGLRenderingContextBase::getSupportedExtensions() {
+@@ -4674,6 +4924,29 @@ WebGLRenderingContextBase::getSupportedExtensions() {
      }
    }
  
@@ -323,7 +323,7 @@ index 44aa417551..9e7c670eb4 100644
    return result;
  }
  
-@@ -5516,6 +5789,42 @@ void WebGLRenderingContextBase::ReadPixelsHelper(GLint x,
+@@ -5491,6 +5764,42 @@ void WebGLRenderingContextBase::ReadPixelsHelper(GLint x,
      }
      ContextGL()->ReadPixels(x, y, width, height, format, type, data);
    }

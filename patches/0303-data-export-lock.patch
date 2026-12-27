@@ -1,5 +1,5 @@
 diff --git a/chrome/browser/bookmarks/BUILD.gn b/chrome/browser/bookmarks/BUILD.gn
-index d20eaa91c0..2abdc98881 100644
+index 61d4c6a..33eaaf4 100644
 --- a/chrome/browser/bookmarks/BUILD.gn
 +++ b/chrome/browser/bookmarks/BUILD.gn
 @@ -61,6 +61,7 @@ source_set("impl") {
@@ -11,7 +11,7 @@ index d20eaa91c0..2abdc98881 100644
      "//chrome/browser:browser_process",
      "//chrome/browser/commerce",
 diff --git a/chrome/browser/bookmarks/bookmark_html_writer.cc b/chrome/browser/bookmarks/bookmark_html_writer.cc
-index 92bf8998d5..0397efa2ad 100644
+index 92bf899..0397efa 100644
 --- a/chrome/browser/bookmarks/bookmark_html_writer.cc
 +++ b/chrome/browser/bookmarks/bookmark_html_writer.cc
 @@ -5,6 +5,9 @@
@@ -40,19 +40,19 @@ index 92bf8998d5..0397efa2ad 100644
    if (profile->GetUserData(kBookmarkFaviconFetcherKey)) {
      return;
 diff --git a/chrome/browser/extensions/BUILD.gn b/chrome/browser/extensions/BUILD.gn
-index 10168a2455..34efa8f7db 100644
+index ca433ca..2783b61 100644
 --- a/chrome/browser/extensions/BUILD.gn
 +++ b/chrome/browser/extensions/BUILD.gn
-@@ -597,6 +597,7 @@ source_set("extensions") {
-     "//components/enterprise/browser/identifiers",
+@@ -599,6 +599,7 @@ source_set("extensions") {
      "//components/enterprise/browser/promotion",
+     "//components/enterprise/isolated_mode",
      "//components/favicon/content",
 +    "//components/fury",
      "//components/guest_view/buildflags",
      "//components/guest_view/common",
      "//components/infobars/content",
 diff --git a/chrome/browser/extensions/api/passwords_private/passwords_private_delegate_impl.cc b/chrome/browser/extensions/api/passwords_private/passwords_private_delegate_impl.cc
-index ad009fd421..e3b1a37501 100644
+index 60fa029..7e8f275 100644
 --- a/chrome/browser/extensions/api/passwords_private/passwords_private_delegate_impl.cc
 +++ b/chrome/browser/extensions/api/passwords_private/passwords_private_delegate_impl.cc
 @@ -4,6 +4,9 @@
@@ -83,7 +83,7 @@ index ad009fd421..e3b1a37501 100644
        kPasswordManagerAuthValidity, GetReauthPurpose(reason),
        base::BindOnce(
 diff --git a/chrome/browser/ui/passwords/settings/BUILD.gn b/chrome/browser/ui/passwords/settings/BUILD.gn
-index 99a2373115..4e7eb1e27e 100644
+index 99a2373..4e7eb1e 100644
 --- a/chrome/browser/ui/passwords/settings/BUILD.gn
 +++ b/chrome/browser/ui/passwords/settings/BUILD.gn
 @@ -28,6 +28,7 @@ source_set("impl") {
@@ -95,7 +95,7 @@ index 99a2373115..4e7eb1e27e 100644
      "//chrome/app:branded_strings",
      "//chrome/browser:primitives",
 diff --git a/chrome/browser/ui/passwords/settings/password_export_controller.cc b/chrome/browser/ui/passwords/settings/password_export_controller.cc
-index db12febfa3..ba5a4b901e 100644
+index db12feb..ba5a4b9 100644
 --- a/chrome/browser/ui/passwords/settings/password_export_controller.cc
 +++ b/chrome/browser/ui/passwords/settings/password_export_controller.cc
 @@ -8,6 +8,7 @@
@@ -135,7 +135,7 @@ index db12febfa3..ba5a4b901e 100644
                         password_manager::ExportProgressStatus::kInProgress) {
      return false;
 diff --git a/components/fury/fury_switches.cc b/components/fury/fury_switches.cc
-index c42d598a2c..32ac0fc6d0 100644
+index c42d598..32ac0fc 100644
 --- a/components/fury/fury_switches.cc
 +++ b/components/fury/fury_switches.cc
 @@ -15,6 +15,7 @@ const char kFingerprintHandle[] = "fury-fp-handle";
@@ -147,7 +147,7 @@ index c42d598a2c..32ac0fc6d0 100644
  }  // namespace switches
  }  // namespace fury
 diff --git a/components/fury/fury_switches.h b/components/fury/fury_switches.h
-index 11ff6d3386..9400652a6a 100644
+index 11ff6d3..9400652 100644
 --- a/components/fury/fury_switches.h
 +++ b/components/fury/fury_switches.h
 @@ -56,6 +56,15 @@ COMPONENT_EXPORT(FURY) extern const char kFingerprintHandle[];

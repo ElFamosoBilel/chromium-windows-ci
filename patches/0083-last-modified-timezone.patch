@@ -1,8 +1,8 @@
 diff --git a/third_party/blink/renderer/core/dom/document.cc b/third_party/blink/renderer/core/dom/document.cc
-index 4be41b37ab..5261955713 100644
+index 007b5ad..74dc4cb 100644
 --- a/third_party/blink/renderer/core/dom/document.cc
 +++ b/third_party/blink/renderer/core/dom/document.cc
-@@ -49,6 +49,7 @@
+@@ -52,6 +52,7 @@
  #include "cc/animation/animation_timeline.h"
  #include "cc/input/overscroll_behavior.h"
  #include "cc/input/scroll_snap_data.h"
@@ -10,15 +10,15 @@ index 4be41b37ab..5261955713 100644
  #include "mojo/public/cpp/bindings/lib/wtf_hash_util.h"
  #include "mojo/public/cpp/bindings/pending_remote.h"
  #include "mojo/public/cpp/bindings/remote.h"
-@@ -429,6 +430,7 @@
+@@ -432,6 +433,7 @@
+ #include "third_party/blink/renderer/platform/wtf/text/code_point_iterator.h"
+ #include "third_party/blink/renderer/platform/wtf/text/strcat.h"
  #include "third_party/blink/renderer/platform/wtf/text/string_buffer.h"
++#include "third_party/icu/source/i18n/unicode/timezone.h"
  #include "third_party/blink/renderer/platform/wtf/text/text_encoding_registry.h"
  #include "third_party/blink/renderer/platform/wtf/text/utf16.h"
-+#include "third_party/icu/source/i18n/unicode/timezone.h"
- #include "third_party/perfetto/include/perfetto/tracing/track_event_args.h"
- 
- namespace blink {
-@@ -7228,7 +7230,34 @@ std::optional<base::Time> Document::lastModifiedTime() const {
+ #include "third_party/blink/renderer/platform/wtf/wtf.h"
+@@ -7346,7 +7348,34 @@ std::optional<base::Time> Document::lastModifiedTime() const {
  String Document::lastModified() const {
    base::Time time = lastModifiedTime().value_or(base::Time::Now());
    base::Time::Exploded exploded;

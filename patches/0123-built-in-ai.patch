@@ -1,5 +1,5 @@
 diff --git a/chrome/browser/component_updater/ai_embeddings_component_installer.cc b/chrome/browser/component_updater/ai_embeddings_component_installer.cc
-index 56885b6395..4f12cf541c 100644
+index c426794..4b6d4b7 100644
 --- a/chrome/browser/component_updater/ai_embeddings_component_installer.cc
 +++ b/chrome/browser/component_updater/ai_embeddings_component_installer.cc
 @@ -179,6 +179,11 @@ class AIEmbeddingsComponentInstallerPolicy
@@ -15,10 +15,10 @@ index 56885b6395..4f12cf541c 100644
  }  // namespace
  
 diff --git a/chrome/browser/component_updater/optimization_guide_on_device_model_installer.cc b/chrome/browser/component_updater/optimization_guide_on_device_model_installer.cc
-index 23bcf68902..60c9978b9c 100644
+index c9358b7..8cf476a 100644
 --- a/chrome/browser/component_updater/optimization_guide_on_device_model_installer.cc
 +++ b/chrome/browser/component_updater/optimization_guide_on_device_model_installer.cc
-@@ -302,6 +302,17 @@ class ManifestAssetInstallerPolicy final : public ComponentInstallerPolicy {
+@@ -282,6 +282,17 @@ class ManifestAssetInstallerPolicy final : public ComponentInstallerPolicy {
      return false;
    }
  
@@ -37,10 +37,10 @@ index 23bcf68902..60c9978b9c 100644
                            const base::FilePath& install_dir) const override {
      return optimization_guide::ManifestAssetManagerDelegate::VerifyInstallation(
 diff --git a/chrome/browser/optimization_guide/model_execution/optimization_guide_global_state.cc b/chrome/browser/optimization_guide/model_execution/optimization_guide_global_state.cc
-index 2beef84bf1..796b3de520 100644
+index 9181f17..ed2f6c4 100644
 --- a/chrome/browser/optimization_guide/model_execution/optimization_guide_global_state.cc
 +++ b/chrome/browser/optimization_guide/model_execution/optimization_guide_global_state.cc
-@@ -127,13 +127,22 @@ bool ShouldEnableOnDeviceAiByDefault(const PrefService& local_state,
+@@ -134,13 +134,22 @@ bool ShouldEnableOnDeviceAiByDefault(const PrefService& local_state,
  
  bool ShouldEnableOnDeviceAiByDefault(const PrefService& local_state,
                                       version_info::Channel channel) {

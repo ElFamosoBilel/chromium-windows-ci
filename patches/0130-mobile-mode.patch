@@ -1,16 +1,16 @@
 diff --git a/chrome/browser/chrome_content_browser_client.cc b/chrome/browser/chrome_content_browser_client.cc
-index 707b343a62..5a2d215e17 100644
+index 0556f35..44042b7 100644
 --- a/chrome/browser/chrome_content_browser_client.cc
 +++ b/chrome/browser/chrome_content_browser_client.cc
-@@ -253,6 +253,7 @@
+@@ -255,6 +255,7 @@
+ #include "chrome/common/url_constants.h"
  #include "chrome/common/webui_url_constants.h"
- #include "chrome/common/webui_url_utils.h"
  #include "chrome/installer/util/google_update_settings.h"
 +#include "components/fury/fury_config.h"
  #include "components/fury/location/fury_location_provider.h"
  #include "components/actor/core/actor_features.h"
  #include "components/autofill/core/common/autofill_features.h"
-@@ -4771,6 +4772,62 @@ content::TtsPlatform* ChromeContentBrowserClient::GetTtsPlatform() {
+@@ -4856,6 +4857,62 @@ content::TtsPlatform* ChromeContentBrowserClient::GetTtsPlatform() {
  #endif
  }
  
@@ -73,7 +73,7 @@ index 707b343a62..5a2d215e17 100644
  void ChromeContentBrowserClient::OverrideWebPreferences(
      WebContents* web_contents,
      content::SiteInstance& main_frame_site,
-@@ -5149,6 +5206,59 @@ void ChromeContentBrowserClient::OverrideWebPreferences(
+@@ -5240,6 +5297,59 @@ void ChromeContentBrowserClient::OverrideWebPreferences(
  
    web_prefs->is_xslt_deprecation_banner_suppressed =
        prefs->GetBoolean(prefs::kXSLTDeprecationBannerSuppressed);
@@ -133,7 +133,7 @@ index 707b343a62..5a2d215e17 100644
  }
  
  bool ChromeContentBrowserClientParts::OverrideWebPreferencesAfterNavigation(
-@@ -5165,6 +5275,14 @@ bool ChromeContentBrowserClient::OverrideWebPreferencesAfterNavigation(
+@@ -5256,6 +5366,14 @@ bool ChromeContentBrowserClient::OverrideWebPreferencesAfterNavigation(
    Profile* profile = GetProfileForWebPreferences(web_contents);
    bool prefs_changed = false;
  
@@ -149,7 +149,7 @@ index 707b343a62..5a2d215e17 100644
    prefs_changed |= (web_prefs->autoplay_policy != autoplay_policy);
    web_prefs->autoplay_policy = autoplay_policy;
 diff --git a/content/child/BUILD.gn b/content/child/BUILD.gn
-index 3bd2725762..b95b76ff90 100644
+index 3bd2725..b95b76f 100644
 --- a/content/child/BUILD.gn
 +++ b/content/child/BUILD.gn
 @@ -76,6 +76,7 @@ target(link_target_type, "child") {
@@ -161,7 +161,7 @@ index 3bd2725762..b95b76ff90 100644
      "//components/performance_manager/public/mojom",
      "//components/performance_manager/scenario_api",
 diff --git a/content/child/DEPS b/content/child/DEPS
-index d6d1a51119..6ea49b6302 100644
+index d6d1a51..6ea49b6 100644
 --- a/content/child/DEPS
 +++ b/content/child/DEPS
 @@ -1,6 +1,7 @@
@@ -173,7 +173,7 @@ index d6d1a51119..6ea49b6302 100644
    "+components/services/font/public",
    "+components/tracing",
 diff --git a/content/child/runtime_features.cc b/content/child/runtime_features.cc
-index f801a3361d..7dc617c5fc 100644
+index 73d5f4a..64dea4c 100644
 --- a/content/child/runtime_features.cc
 +++ b/content/child/runtime_features.cc
 @@ -20,6 +20,7 @@
@@ -184,7 +184,7 @@ index f801a3361d..7dc617c5fc 100644
  #include "content/common/content_navigation_policy.h"
  #include "content/common/content_switches_internal.h"
  #include "content/common/features.h"
-@@ -579,6 +580,56 @@ void ResolveInvalidConfigurations() {
+@@ -581,6 +582,56 @@ void ResolveInvalidConfigurations() {
  
  namespace content {
  
@@ -241,9 +241,9 @@ index f801a3361d..7dc617c5fc 100644
  void SetRuntimeFeaturesDefaultsAndUpdateFromArgs(
      const base::CommandLine& command_line) {
    // Sets experimental features.
-@@ -628,6 +679,8 @@ void SetRuntimeFeaturesDefaultsAndUpdateFromArgs(
-     WebRuntimeFeatures::EnableXSLT(value == "true");
-   }
+@@ -627,6 +678,8 @@ void SetRuntimeFeaturesDefaultsAndUpdateFromArgs(
+   WebRuntimeFeatures::ApplyEnterprisePolicySwitchesFromCommandLine(
+       command_line);
  
 +  SetFuryMobileRuntimeFeatures();
 +
@@ -251,7 +251,7 @@ index f801a3361d..7dc617c5fc 100644
  }
  
 diff --git a/third_party/blink/renderer/modules/netinfo/network_information.cc b/third_party/blink/renderer/modules/netinfo/network_information.cc
-index 81df80e2b5..a8ceabdc34 100644
+index 81df80e..a8ceabd 100644
 --- a/third_party/blink/renderer/modules/netinfo/network_information.cc
 +++ b/third_party/blink/renderer/modules/netinfo/network_information.cc
 @@ -7,6 +7,7 @@
@@ -297,7 +297,7 @@ index 81df80e2b5..a8ceabdc34 100644
      return GetNetworkStateNotifier().MaxBandwidth();
  
 diff --git a/third_party/blink/renderer/modules/plugins/dom_plugin_array.cc b/third_party/blink/renderer/modules/plugins/dom_plugin_array.cc
-index 3608837758..709af49852 100644
+index 3608837..709af49 100644
 --- a/third_party/blink/renderer/modules/plugins/dom_plugin_array.cc
 +++ b/third_party/blink/renderer/modules/plugins/dom_plugin_array.cc
 @@ -21,6 +21,7 @@
@@ -324,7 +324,7 @@ index 3608837758..709af49852 100644
    // TODO(crbug.com/556858610, crbug.com/556857897): Other desktop platforms
    // dynamically check whether PDF viewing is handled by an extension or
 diff --git a/third_party/blink/renderer/modules/screen_orientation/screen_orientation.cc b/third_party/blink/renderer/modules/screen_orientation/screen_orientation.cc
-index fce1a975e3..3e3599aab8 100644
+index fce1a97..3e3599a 100644
 --- a/third_party/blink/renderer/modules/screen_orientation/screen_orientation.cc
 +++ b/third_party/blink/renderer/modules/screen_orientation/screen_orientation.cc
 @@ -7,6 +7,7 @@

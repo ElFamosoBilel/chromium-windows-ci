@@ -1,5 +1,5 @@
 diff --git a/third_party/blink/renderer/core/html/canvas/canvas_async_blob_creator.cc b/third_party/blink/renderer/core/html/canvas/canvas_async_blob_creator.cc
-index b291deceaa..308fe9dc67 100644
+index a457013..00dc534 100644
 --- a/third_party/blink/renderer/core/html/canvas/canvas_async_blob_creator.cc
 +++ b/third_party/blink/renderer/core/html/canvas/canvas_async_blob_creator.cc
 @@ -4,6 +4,9 @@
@@ -12,7 +12,7 @@ index b291deceaa..308fe9dc67 100644
  #include "base/location.h"
  #include "base/metrics/histogram_functions.h"
  #include "base/metrics/histogram_macros.h"
-@@ -235,6 +238,21 @@ CanvasAsyncBlobCreator::CanvasAsyncBlobCreator(
+@@ -200,6 +203,21 @@ CanvasAsyncBlobCreator::CanvasAsyncBlobCreator(
  
  CanvasAsyncBlobCreator::~CanvasAsyncBlobCreator() = default;
  
@@ -35,7 +35,7 @@ index b291deceaa..308fe9dc67 100644
    // Eagerly let go of references to prevent retention of these
    // resources while any remaining posted tasks are queued.
 diff --git a/third_party/blink/renderer/core/html/canvas/canvas_async_blob_creator.h b/third_party/blink/renderer/core/html/canvas/canvas_async_blob_creator.h
-index 625c3204a0..94fbfd70fd 100644
+index 39398ca..e81afc7 100644
 --- a/third_party/blink/renderer/core/html/canvas/canvas_async_blob_creator.h
 +++ b/third_party/blink/renderer/core/html/canvas/canvas_async_blob_creator.h
 @@ -21,6 +21,7 @@
@@ -62,10 +62,10 @@ index 625c3204a0..94fbfd70fd 100644
 +  // CanvasRenderingContextHost::FuryNoiseMask).
 +  void FuryApplyNoise(bool wanted, const Vector<gfx::Rect>& mask);
 +
-   // This enum is used to back an UMA histogram, and should therefore be treated
-   // as append-only. Idle tasks are not implemented for some image types.
+   // Idle tasks are not implemented for some image types.
    enum IdleTaskStatus {
-@@ -101,6 +114,8 @@ class CORE_EXPORT CanvasAsyncBlobCreator
+     kIdleTaskNotStarted = 0,
+@@ -98,6 +111,8 @@ class CORE_EXPORT CanvasAsyncBlobCreator
    // see comment above the implementation of ScheduleAsyncBlobCreation.
    sk_sp<SkImage> skia_image_;
    SkPixmap src_data_;  // Holds a raw pointer owned by `skia_ìmage`.
@@ -75,7 +75,7 @@ index 625c3204a0..94fbfd70fd 100644
    Vector<unsigned char> encoded_image_;
    int num_rows_completed_;
 diff --git a/third_party/blink/renderer/core/html/canvas/canvas_rendering_context_host.h b/third_party/blink/renderer/core/html/canvas/canvas_rendering_context_host.h
-index e2ca9383bb..6a09e09b06 100644
+index e2ca938..6a09e09 100644
 --- a/third_party/blink/renderer/core/html/canvas/canvas_rendering_context_host.h
 +++ b/third_party/blink/renderer/core/html/canvas/canvas_rendering_context_host.h
 @@ -22,6 +22,7 @@
@@ -170,10 +170,10 @@ index e2ca9383bb..6a09e09b06 100644
    HostType host_type_ = HostType::kNone;
    RasterModeHint preferred_2d_raster_mode_ = RasterModeHint::kPreferCPU;
 diff --git a/third_party/blink/renderer/core/html/canvas/html_canvas_element.cc b/third_party/blink/renderer/core/html/canvas/html_canvas_element.cc
-index 09c4ad490c..b18ddb4eb1 100644
+index 853f6b8..1ab8462 100644
 --- a/third_party/blink/renderer/core/html/canvas/html_canvas_element.cc
 +++ b/third_party/blink/renderer/core/html/canvas/html_canvas_element.cc
-@@ -1483,6 +1483,9 @@ String HTMLCanvasElement::ToDataURLInternal(
+@@ -1482,6 +1482,9 @@ String HTMLCanvasElement::ToDataURLInternal(
          ImageDataBuffer::Create(image_bitmap);
      if (!data_buffer)
        return String("data:,");
@@ -183,19 +183,19 @@ index 09c4ad490c..b18ddb4eb1 100644
  
      String data_url = data_buffer->ToDataURL(encoding_mime_type, quality);
      base::TimeDelta elapsed_time = base::TimeTicks::Now() - start_time;
-@@ -1589,6 +1592,7 @@ void HTMLCanvasElement::toBlob(V8BlobCallback* callback,
+@@ -1587,6 +1590,7 @@ void HTMLCanvasElement::toBlob(V8BlobCallback* callback,
          image_bitmap, options,
-         CanvasAsyncBlobCreator::kHTMLCanvasToBlobCallback, callback, start_time,
+         CanvasAsyncBlobCreator::kHTMLCanvasToBlobCallback, callback,
          GetExecutionContext());
 +    async_creator->FuryApplyNoise(FuryWantsCanvasNoise(), FuryNoiseMask());
    }
  
    if (async_creator) {
 diff --git a/third_party/blink/renderer/core/imagebitmap/image_bitmap.cc b/third_party/blink/renderer/core/imagebitmap/image_bitmap.cc
-index e8cc930f43..267c8641f8 100644
+index b24ccdd..e52104b 100644
 --- a/third_party/blink/renderer/core/imagebitmap/image_bitmap.cc
 +++ b/third_party/blink/renderer/core/imagebitmap/image_bitmap.cc
-@@ -333,6 +333,7 @@ ImageBitmap::ImageBitmap(ImageElementBase* image,
+@@ -337,6 +337,7 @@ ImageBitmap::ImageBitmap(ImageElementBase* image,
      return;
  
    image_->SetOriginClean(!image->WouldTaintOrigin());
@@ -203,7 +203,7 @@ index e8cc930f43..267c8641f8 100644
    UpdateImageBitmapMemoryUsage();
  }
  
-@@ -380,6 +381,8 @@ ImageBitmap::ImageBitmap(HTMLCanvasElement* canvas,
+@@ -384,6 +385,8 @@ ImageBitmap::ImageBitmap(HTMLCanvasElement* canvas,
      return;
  
    image_->SetOriginClean(canvas->OriginClean());
@@ -212,7 +212,7 @@ index e8cc930f43..267c8641f8 100644
    UpdateImageBitmapMemoryUsage();
  }
  
-@@ -404,6 +407,8 @@ ImageBitmap::ImageBitmap(OffscreenCanvas* offscreen_canvas,
+@@ -408,6 +411,8 @@ ImageBitmap::ImageBitmap(OffscreenCanvas* offscreen_canvas,
    if (!image_)
      return;
    image_->SetOriginClean(offscreen_canvas->OriginClean());
@@ -221,7 +221,7 @@ index e8cc930f43..267c8641f8 100644
    UpdateImageBitmapMemoryUsage();
  }
  
-@@ -442,6 +447,7 @@ ImageBitmap::ImageBitmap(ImageData* data,
+@@ -446,6 +451,7 @@ ImageBitmap::ImageBitmap(ImageData* data,
    if (!image_)
      return;
  
@@ -229,7 +229,7 @@ index e8cc930f43..267c8641f8 100644
    UpdateImageBitmapMemoryUsage();
  }
  
-@@ -460,6 +466,7 @@ ImageBitmap::ImageBitmap(ImageBitmap* bitmap,
+@@ -464,6 +470,7 @@ ImageBitmap::ImageBitmap(ImageBitmap* bitmap,
      return;
  
    image_->SetOriginClean(bitmap->OriginClean());
@@ -238,7 +238,7 @@ index e8cc930f43..267c8641f8 100644
  }
  
 diff --git a/third_party/blink/renderer/core/imagebitmap/image_bitmap.h b/third_party/blink/renderer/core/imagebitmap/image_bitmap.h
-index 046bab1bcc..78fa7974a6 100644
+index 046bab1..78fa797 100644
 --- a/third_party/blink/renderer/core/imagebitmap/image_bitmap.h
 +++ b/third_party/blink/renderer/core/imagebitmap/image_bitmap.h
 @@ -95,6 +95,15 @@ class CORE_EXPORT ImageBitmap final : public ScriptWrappable,
@@ -266,32 +266,32 @@ index 046bab1bcc..78fa7974a6 100644
    int32_t memory_usage_ = 0;
    NO_UNIQUE_ADDRESS V8ExternalMemoryAccounterBase external_memory_accounter_;
 diff --git a/third_party/blink/renderer/core/offscreencanvas/offscreen_canvas.cc b/third_party/blink/renderer/core/offscreencanvas/offscreen_canvas.cc
-index 5f1c6f5ed3..3f78ab5368 100644
+index f92d901..0116a20 100644
 --- a/third_party/blink/renderer/core/offscreencanvas/offscreen_canvas.cc
 +++ b/third_party/blink/renderer/core/offscreencanvas/offscreen_canvas.cc
-@@ -613,6 +613,7 @@ ScriptPromise<Blob> OffscreenCanvas::convertToBlob(
+@@ -610,6 +610,7 @@ ScriptPromise<Blob> OffscreenCanvas::convertToBlob(
+     auto* execution_context = ExecutionContext::From(script_state);
      auto* async_creator = MakeGarbageCollected<CanvasAsyncBlobCreator>(
-         image_bitmap, options, function_type, start_time, execution_context,
-         resolver);
+         image_bitmap, options, function_type, execution_context, resolver);
 +    async_creator->FuryApplyNoise(FuryWantsCanvasNoise(), FuryNoiseMask());
      async_creator->ScheduleAsyncBlobCreation(options->quality());
      return resolver->Promise();
    }
 diff --git a/third_party/blink/renderer/modules/canvas/canvas2d/base_rendering_context_2d.cc b/third_party/blink/renderer/modules/canvas/canvas2d/base_rendering_context_2d.cc
-index 95fa446219..623617465b 100644
+index c4ad3b1..1ccc0fc 100644
 --- a/third_party/blink/renderer/modules/canvas/canvas2d/base_rendering_context_2d.cc
 +++ b/third_party/blink/renderer/modules/canvas/canvas2d/base_rendering_context_2d.cc
 @@ -6,6 +6,9 @@
  
- #include <inttypes.h>
+ #include <stdint.h>
  
 +#include "components/fury/fury_noise.h"
 +#include "third_party/blink/renderer/platform/graphics/fury_flat.h"
 +
+ #include <cinttypes>
  #include <cmath>
- #include <cstdint>
- #include <cstdlib>
-@@ -1517,6 +1520,76 @@ ImageData* BaseRenderingContext2D::getImageDataInternal(
+ #include <limits>
+@@ -1686,6 +1689,76 @@ ImageData* BaseRenderingContext2D::getImageDataInternal(
            snapshot->PaintImageForCurrentFrame().GetSkImageInfo().bounds();
        DCHECK(!bounds.intersect(SkIRect::MakeXYWH(sx, sy, sw, sh)));
      }
@@ -369,10 +369,10 @@ index 95fa446219..623617465b 100644
  
    return image_data;
 diff --git a/third_party/blink/renderer/modules/canvas/canvas2d/canvas_2d_recorder_context.cc b/third_party/blink/renderer/modules/canvas/canvas2d/canvas_2d_recorder_context.cc
-index 04f229e36d..52d2b14f29 100644
+index f590ec7..538b2d8 100644
 --- a/third_party/blink/renderer/modules/canvas/canvas2d/canvas_2d_recorder_context.cc
 +++ b/third_party/blink/renderer/modules/canvas/canvas2d/canvas_2d_recorder_context.cc
-@@ -101,7 +101,11 @@
+@@ -99,7 +99,11 @@
  #include "third_party/blink/renderer/platform/fonts/font_description.h"
  #include "third_party/blink/renderer/platform/geometry/skia_geometry_utils.h"
  #include "third_party/blink/renderer/platform/geometry/stroke_data.h"
@@ -382,9 +382,9 @@ index 04f229e36d..52d2b14f29 100644
 +#include "third_party/blink/renderer/platform/graphics/fury_flat.h"
 +#include "third_party/blink/renderer/platform/graphics/unaccelerated_static_bitmap_image.h"
  #include "third_party/blink/renderer/platform/graphics/blend_mode.h"
- #include "third_party/blink/renderer/platform/graphics/canvas_2d_resource_provider.h"
  #include "third_party/blink/renderer/platform/graphics/color.h"
-@@ -133,6 +137,8 @@
+ #include "third_party/blink/renderer/platform/graphics/filters/filter_effect.h"
+@@ -130,6 +134,8 @@
  #include "third_party/skia/include/core/SkBitmap.h"
  #include "third_party/skia/include/core/SkBlendMode.h"
  #include "third_party/skia/include/core/SkClipOp.h"
@@ -393,7 +393,7 @@ index 04f229e36d..52d2b14f29 100644
  #include "third_party/skia/include/core/SkColor.h"
  #include "third_party/skia/include/core/SkM44.h"
  #include "third_party/skia/include/core/SkMatrix.h"
-@@ -147,6 +153,8 @@
+@@ -144,6 +150,8 @@
  #include "ui/gfx/geometry/quad_f.h"
  #include "ui/gfx/geometry/rect.h"
  #include "ui/gfx/geometry/rect_f.h"
@@ -402,7 +402,7 @@ index 04f229e36d..52d2b14f29 100644
  #include "ui/gfx/geometry/size_f.h"
  #include "ui/gfx/geometry/skia_conversions.h"
  #include "ui/gfx/geometry/vector2d_f.h"
-@@ -852,6 +860,12 @@ void Canvas2DRecorderContext::ResetState() {
+@@ -842,6 +850,12 @@ void Canvas2DRecorderContext::ResetState() {
  
    ValidateStateStack();
    origin_tainted_by_content_ = false;
@@ -415,7 +415,7 @@ index 04f229e36d..52d2b14f29 100644
  }
  
  void Canvas2DRecorderContext::ClearCanvas(gfx::Size size) {
-@@ -870,6 +884,165 @@ void Canvas2DRecorderContext::ResetInternal() {
+@@ -860,6 +874,165 @@ void Canvas2DRecorderContext::ResetInternal() {
    }
  }
  
@@ -581,7 +581,7 @@ index 04f229e36d..52d2b14f29 100644
  void Canvas2DRecorderContext::reset() {
    UseCounter::Count(GetTopExecutionContext(),
                      WebFeature::kCanvasRenderingContext2DReset);
-@@ -2342,6 +2513,7 @@ void Canvas2DRecorderContext::drawImage(CanvasImageSource* image_source,
+@@ -2349,6 +2522,7 @@ void Canvas2DRecorderContext::drawImage(CanvasImageSource* image_source,
      if (!image || !image->width() || !image->height()) {
        return;
      }
@@ -589,7 +589,7 @@ index 04f229e36d..52d2b14f29 100644
    }
  
    // The dest rect is filled in as zero for invalid images if unspecified, but
-@@ -2372,6 +2544,30 @@ void Canvas2DRecorderContext::drawImage(CanvasImageSource* image_source,
+@@ -2379,6 +2553,30 @@ void Canvas2DRecorderContext::drawImage(CanvasImageSource* image_source,
    const bool is_opaque = image_source->IsOpaque();
    ResolveFilterAndEnsureOriginTaintedByContent(image_source);
  
@@ -620,7 +620,7 @@ index 04f229e36d..52d2b14f29 100644
    Draw<OverdrawOp::kDrawImage>(
        /*draw_func=*/
        [this, image_source, image, src_rect, dst_rect, respect_orientation](
-@@ -2391,6 +2587,7 @@ void Canvas2DRecorderContext::drawImage(CanvasImageSource* image_source,
+@@ -2398,6 +2596,7 @@ void Canvas2DRecorderContext::drawImage(CanvasImageSource* image_source,
        is_opaque ? CanvasRenderingContext2DState::kOpaqueImage
                  : CanvasRenderingContext2DState::kNonOpaqueImage,
        CanvasPerformanceMonitor::DrawType::kImage, /*resolve_filter=*/false);
@@ -628,7 +628,7 @@ index 04f229e36d..52d2b14f29 100644
  }
  
  bool Canvas2DRecorderContext::RectContainsTransformedRect(
-@@ -2552,11 +2749,19 @@ CanvasPattern* Canvas2DRecorderContext::createPattern(
+@@ -2559,11 +2758,19 @@ CanvasPattern* Canvas2DRecorderContext::createPattern(
    if (!image_for_rendering) {
      return nullptr;
    }
@@ -652,10 +652,10 @@ index 04f229e36d..52d2b14f29 100644
  
  namespace {
 diff --git a/third_party/blink/renderer/modules/canvas/canvas2d/canvas_2d_recorder_context.h b/third_party/blink/renderer/modules/canvas/canvas2d/canvas_2d_recorder_context.h
-index 7b6c76eb82..cc254b1421 100644
+index 0b6007d..1228d46 100644
 --- a/third_party/blink/renderer/modules/canvas/canvas2d/canvas_2d_recorder_context.h
 +++ b/third_party/blink/renderer/modules/canvas/canvas2d/canvas_2d_recorder_context.h
-@@ -503,6 +503,28 @@ class MODULES_EXPORT Canvas2DRecorderContext : public CanvasPath {
+@@ -501,6 +501,28 @@ class MODULES_EXPORT Canvas2DRecorderContext : public CanvasPath {
      return nullptr;
    }
  
@@ -683,8 +683,8 @@ index 7b6c76eb82..cc254b1421 100644
 +
    virtual bool HasAlpha() const = 0;
  
-   virtual bool IsDesynchronized() const { NOTREACHED(); }
-@@ -819,6 +841,7 @@ void Canvas2DRecorderContext::Draw(
+   virtual void WillDrawImage(CanvasImageSource*, bool image_is_texture_backed) {
+@@ -818,6 +840,7 @@ void Canvas2DRecorderContext::Draw(
           !OriginClean());
  
    const CanvasRenderingContext2DState& state = GetState();
@@ -693,7 +693,7 @@ index 7b6c76eb82..cc254b1421 100644
    if (ShouldUseCompositedDraw(paint_type, image_type)) {
      WillDraw(gfx::SkIRectToRect(clip_bounds), draw_type);
 diff --git a/third_party/blink/renderer/modules/canvas/canvas2d/canvas_pattern.h b/third_party/blink/renderer/modules/canvas/canvas2d/canvas_pattern.h
-index 58b36fc03e..04e929bb52 100644
+index 58b36fc..04e929b 100644
 --- a/third_party/blink/renderer/modules/canvas/canvas2d/canvas_pattern.h
 +++ b/third_party/blink/renderer/modules/canvas/canvas2d/canvas_pattern.h
 @@ -59,12 +59,20 @@ class MODULES_EXPORT CanvasPattern final : public ScriptWrappable {
@@ -719,7 +719,7 @@ index 58b36fc03e..04e929bb52 100644
  }  // namespace blink
 diff --git a/third_party/blink/renderer/platform/graphics/fury_flat.h b/third_party/blink/renderer/platform/graphics/fury_flat.h
 new file mode 100644
-index 0000000000..2fa8e6c7ed
+index 0000000..2fa8e6c
 --- /dev/null
 +++ b/third_party/blink/renderer/platform/graphics/fury_flat.h
 @@ -0,0 +1,364 @@
@@ -1088,7 +1088,7 @@ index 0000000000..2fa8e6c7ed
 +
 +#endif  // THIRD_PARTY_BLINK_RENDERER_PLATFORM_GRAPHICS_FURY_FLAT_H_
 diff --git a/third_party/blink/renderer/platform/graphics/image_data_buffer.cc b/third_party/blink/renderer/platform/graphics/image_data_buffer.cc
-index 8f1c0282af..0dea0ca184 100644
+index 059250a..b80c0d2 100644
 --- a/third_party/blink/renderer/platform/graphics/image_data_buffer.cc
 +++ b/third_party/blink/renderer/platform/graphics/image_data_buffer.cc
 @@ -32,6 +32,9 @@
@@ -1101,7 +1101,7 @@ index 8f1c0282af..0dea0ca184 100644
  #include "base/compiler_specific.h"
  #include "base/logging.h"
  #include "base/memory/ptr_util.h"
-@@ -131,6 +134,31 @@ std::unique_ptr<ImageDataBuffer> ImageDataBuffer::Create(
+@@ -130,6 +133,31 @@ std::unique_ptr<ImageDataBuffer> ImageDataBuffer::Create(
    return buffer;
  }
  
@@ -1134,7 +1134,7 @@ index 8f1c0282af..0dea0ca184 100644
      const SkPixmap& pixmap,
      const gfx::HDRMetadata& hdr_metadata) {
 diff --git a/third_party/blink/renderer/platform/graphics/image_data_buffer.h b/third_party/blink/renderer/platform/graphics/image_data_buffer.h
-index 8bcc28380b..024786f93c 100644
+index 8bcc283..024786f 100644
 --- a/third_party/blink/renderer/platform/graphics/image_data_buffer.h
 +++ b/third_party/blink/renderer/platform/graphics/image_data_buffer.h
 @@ -38,6 +38,7 @@

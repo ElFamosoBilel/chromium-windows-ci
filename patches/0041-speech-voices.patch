@@ -1,5 +1,5 @@
 diff --git a/third_party/blink/renderer/modules/speech/DEPS b/third_party/blink/renderer/modules/speech/DEPS
-index a57af57b0a..43716384d8 100644
+index a57af57..4371638 100644
 --- a/third_party/blink/renderer/modules/speech/DEPS
 +++ b/third_party/blink/renderer/modules/speech/DEPS
 @@ -1,4 +1,5 @@
@@ -9,7 +9,7 @@ index a57af57b0a..43716384d8 100644
      "-third_party/blink/renderer/modules",
      "+third_party/blink/renderer/modules/event_modules.h",
 diff --git a/third_party/blink/renderer/modules/speech/speech_synthesis.cc b/third_party/blink/renderer/modules/speech/speech_synthesis.cc
-index 6c5b40a313..a2881e6a4c 100644
+index 6c5b40a..a2881e6 100644
 --- a/third_party/blink/renderer/modules/speech/speech_synthesis.cc
 +++ b/third_party/blink/renderer/modules/speech/speech_synthesis.cc
 @@ -25,6 +25,11 @@
@@ -156,7 +156,7 @@ index 6c5b40a313..a2881e6a4c 100644
  }
  
 diff --git a/third_party/blink/renderer/modules/speech/speech_synthesis.h b/third_party/blink/renderer/modules/speech/speech_synthesis.h
-index 0199d00326..917e2030c8 100644
+index 0199d00..917e203 100644
 --- a/third_party/blink/renderer/modules/speech/speech_synthesis.h
 +++ b/third_party/blink/renderer/modules/speech/speech_synthesis.h
 @@ -133,6 +133,7 @@ class MODULES_EXPORT SpeechSynthesis final
