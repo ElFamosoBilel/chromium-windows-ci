@@ -38,8 +38,8 @@ index 068db6f..0ef219b 100644
 +        if (FluentScrollbarsEnabled()) {
 +          return ScrollbarThemeFluent::GetInstance();
 +        }
-+        DEFINE_STATIC_LOCAL(ScrollbarThemeAura, configured_theme, ());
-+        return configured_theme;
++        static base::NoDestructor<ScrollbarThemeAura> configured_theme;
++        return *configured_theme;
 +      }
 +    }
 +  }

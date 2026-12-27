@@ -343,7 +343,7 @@ index c4ad3b1..1ccc0fc 100644
 +        Vector<uint8_t> original(
 +            static_cast<wtf_size_t>(premul_row_bytes * oh));
 +        if (snapshot->PaintImageForCurrentFrame().readPixels(
-+                premul, original.data(), premul_row_bytes, ox, oy)) {
++                SkPixmap(premul, original.data(), premul_row_bytes), ox, oy)) {
 +          Vector<uint8_t> noised_premul = original;
 +          const Vector<gfx::Rect> mask =
 +              fury_host ? fury_host->FuryNoiseMask() : Vector<gfx::Rect>();
@@ -559,7 +559,7 @@ index f590ec7..538b2d8 100644
 +                        paint_image.GetSkImageInfo().refColorSpace());
 +  const size_t row_bytes = info.minRowBytes();
 +  Vector<uint8_t> original(static_cast<wtf_size_t>(row_bytes * h));
-+  if (!paint_image.readPixels(info, original.data(), row_bytes, 0, 0)) {
++  if (!paint_image.readPixels(SkPixmap(info, original.data(), row_bytes), 0, 0)) {
 +    return image;
 +  }
 +  Vector<uint8_t> noised = original;
